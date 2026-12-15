@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>MONOBRICK — 3D Interactive Showcase</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23090a0e'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Arial,sans-serif' font-size='30' font-weight='700' fill='white'%3EM%3C/text%3E%3C/svg%3E" />
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -117,7 +118,13 @@
       filter: brightness(1.15);
     }
 
-    .xray-toggle.active,
+    .xray-toggle.active {
+      background: rgba(158, 197, 255, 0.18);
+      color: #eaf3ff;
+      border-color: rgba(158, 197, 255, 0.65);
+      box-shadow: 0 0 14px rgba(158, 197, 255, 0.22);
+    }
+
     .orbit-toggle.active {
       background: var(--accent);
       color: var(--accent-on);
@@ -674,7 +681,7 @@
     // 2. AUDIO ENGINE (NATIVE ./track.mp3 + ONLINE MP3 + LOCAL BLOB FFT + SYNTH)
     // =========================================================================
     const nativeAudioEl = new Audio();
-    nativeAudioEl.preload = 'metadata';
+    nativeAudioEl.preload = 'auto';
 
     const localBlobAudioEl = new Audio();
     localBlobAudioEl.preload = 'auto';
@@ -780,9 +787,14 @@
         el.play().then(() => {
           state.usingRealAudio = true;
           startFallbackSynth(false);
-        }).catch(() => {
+        }).catch((err) => {
           state.usingRealAudio = false;
-          startFallbackSynth(true);
+          if (err.name === 'NotAllowedError') {
+            showToast('Tap Play to start audio');
+          } else {
+            startFallbackSynth(true);
+            showToast('Track could not be played');
+          }
         });
       }
     }
@@ -1033,13 +1045,6 @@
       // 1. Pitch-black seamless obsidian glass background (zero bezels)
       sCtx.fillStyle = '#040406';
       sCtx.fillRect(0, 0, W, H);
-
-      // Subtle dynamic Material You ambient aura behind album card
-      const auraGrad = sCtx.createRadialGradient(W * 0.5, H * 0.31, 40, W * 0.5, H * 0.31, W * 0.58);
-      auraGrad.addColorStop(0, track.accentSoft || 'rgba(255,255,255,0.08)');
-      auraGrad.addColorStop(1, 'rgba(4,4,6,0)');
-      sCtx.fillStyle = auraGrad;
-      sCtx.fillRect(0, 0, W, H * 0.65);
 
       // 2. Square 1:1 Unstretched Album Art Card
       const cardSize = W * 0.74;
@@ -1458,14 +1463,6 @@
     internalGroup.visible = false;
     speakerGroup.add(internalGroup);
 
-    const internalXrayLight = new THREE.PointLight(0xeef5ff, 0.0, 5.5);
-    internalXrayLight.position.set(0.25, 0.35, 0.55);
-    internalGroup.add(internalXrayLight);
-
-    const internalBottomLight = new THREE.PointLight(0xffe6c7, 0.0, 4.0);
-    internalBottomLight.position.set(-0.2, -0.75, -0.25);
-    internalGroup.add(internalBottomLight);
-
     const basketMat = new THREE.MeshStandardMaterial({ color: 0x3b404a, metalness: 0.85, roughness: 0.28 });
     const magnetMat = new THREE.MeshStandardMaterial({ color: 0xbac2cf, metalness: 0.92, roughness: 0.22 });
     const copperCoilMat = new THREE.MeshStandardMaterial({ color: 0xd97b3b, metalness: 0.9, roughness: 0.24 });
@@ -1704,8 +1701,8 @@
     internalGroup.add(topDivider);
 
     // 2. MIDDLE ELECTRONICS BAY: AMOLED Display Backplate + Motherboard PCB + Battery
-    const displayBackplate = new THREE.Mesh(new RoundedBoxGeometry(0.74, 1.18, 0.028, 3, 0.01), basketMat);
-    displayBackplate.position.set(0, 0.04, 0.38);
+    const displayBackplate = new THREE.Mesh(new RoundedBoxGeometry(W * 0.88, H * 0.78, 0.028, 3, 0.01), basketMat);
+    displayBackplate.position.set(0, H * 0.07, 0.46);
     internalGroup.add(displayBackplate);
 
     const flexRibbonMat = new THREE.MeshStandardMaterial({ color: 0xd98a2b, metalness: 0.65, roughness: 0.32 });
@@ -2063,8 +2060,13 @@
 
     function handleScreenAction(action) {
       if (action === 'play') {
-        state.isPlaying = !state.isPlaying;
         const activeEl = getActiveHtmlAudio();
+        if (state.isPlaying && state.soundEnabled && activeEl.paused) {
+          loadTrackAudioSource(tracks[state.trackIndex], true);
+          syncHudAndScreen();
+          return;
+        }
+        state.isPlaying = !state.isPlaying;
         if (state.soundEnabled) {
           if (state.isPlaying) {
             loadTrackAudioSource(tracks[state.trackIndex], true);
@@ -2254,6 +2256,7 @@
       const xrayTarget = state.xrayMode ? 1.0 : 0.0;
       state.xrayProgress += (xrayTarget - state.xrayProgress) * Math.min(1, delta * 7.5);
       const xp = state.xrayProgress;
+      pedestalGroup.visible = !state.xrayMode;
 
       if (xp > 0.005) {
         internalGroup.visible = true;
@@ -2265,8 +2268,6 @@
         frontGlassMat.opacity = 1.0 - xp * 0.72;
         frontGlassMat.emissiveIntensity = 0.92 - xp * 0.52;
         xrayEdgesMat.opacity = xp * 0.38;
-        internalXrayLight.intensity = xp * 2.6;
-        internalBottomLight.intensity = xp * 1.9;
       } else {
         internalGroup.visible = false;
         pvdObsidianMat.opacity = 1.0;
@@ -2277,8 +2278,6 @@
         frontGlassMat.opacity = 1.0;
         frontGlassMat.emissiveIntensity = 0.92;
         xrayEdgesMat.opacity = 0.0;
-        internalXrayLight.intensity = 0.0;
-        internalBottomLight.intensity = 0.0;
       }
 
       // Compute Multi-Band Beat Excursion (Bass for Top Woofer, Mids for Stereo, Highs for Bottom Treble)
@@ -2343,6 +2342,7 @@
       applyAccentTheme(tracks[state.trackIndex]);
       handleViewportResize();
       snapToView('hero', true);
+      setSoundEnabled(true);
       animate();
     }
 
