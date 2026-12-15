@@ -1,0 +1,2356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MONOBRICK — 3D Interactive Showcase</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter & Space Grotesk -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --accent: #ffffff;
+      --accent-on: #09090b;
+      --accent-soft: rgba(255, 255, 255, 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+      transition: background 0.45s ease;
+    }
+
+    /* Locked Obsidian Rim Studio Backdrop */
+    body.env-obsidian {
+      background: radial-gradient(circle at 50% 42%, #232833 0%, #151820 62%, #0c0e13 100%);
+      color: #f4f4f6;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      z-index: 1;
+      cursor: grab;
+      touch-action: none;
+    }
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    /* Safe-area aware floating bars so mobile browser chrome never covers UI */
+    .safe-top {
+      padding-top: max(0.65rem, env(safe-area-inset-top));
+      padding-left: max(0.75rem, env(safe-area-inset-left));
+      padding-right: max(0.75rem, env(safe-area-inset-right));
+    }
+    .safe-bottom {
+      padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+      padding-left: max(0.75rem, env(safe-area-inset-left));
+      padding-right: max(0.75rem, env(safe-area-inset-right));
+    }
+
+    .brand-font {
+      font-family: 'Space Grotesk', sans-serif;
+    }
+
+    /* Clean Dark Translucent Material You Glass HUD */
+    .glass-panel {
+      background: rgba(16, 18, 24, 0.78);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.30);
+      color: #f4f4f6;
+    }
+
+    .glass-pill {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #d4d4d8;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      white-space: nowrap;
+    }
+    .glass-pill:hover {
+      background: rgba(255, 255, 255, 0.15);
+      color: #ffffff;
+    }
+    .glass-pill.active {
+      background: var(--accent);
+      color: var(--accent-on);
+      border-color: var(--accent);
+      font-weight: 600;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+    }
+
+    .accent-play-btn {
+      background: var(--accent);
+      color: var(--accent-on);
+      transition: background 0.35s ease, color 0.35s ease, transform 0.2s ease;
+    }
+    .accent-load-btn {
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      color: #ffffff;
+      transition: all 0.3s ease;
+    }
+    .accent-load-btn:hover {
+      filter: brightness(1.15);
+    }
+
+    .xray-toggle.active,
+    .orbit-toggle.active {
+      background: var(--accent);
+      color: var(--accent-on);
+      border-color: var(--accent);
+      font-weight: 600;
+      box-shadow: 0 0 18px var(--accent-soft);
+    }
+
+    input[type="range"].studio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.22);
+      outline: none;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Flagship Storefront Buy CTA & Modal */
+    .buy-cta-btn {
+      background: var(--accent);
+      color: var(--accent-on);
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    }
+    .buy-cta-btn:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.06);
+    }
+
+    .feature-row {
+      transition: transform 0.2s ease, color 0.2s ease;
+    }
+    .feature-row:hover {
+      transform: translateX(3px);
+      color: #ffffff;
+    }
+
+    #buy-modal {
+      transition: opacity 0.25s ease;
+    }
+    #buy-modal.modal-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+  </style>
+
+  <!-- Three.js r160 ES Module Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body class="env-obsidian">
+
+  <!-- Full-Viewport 3D Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- Hidden Local Audio Picker (Load any MP3/WAV from D:\Monobrick) -->
+  <input type="file" id="local-audio-input" accept="audio/*" class="hidden" />
+
+  <!-- TOP FLOATING BAR (Clean MONOBRICK Branding + X-Ray + Exposure + Orbit + Buy) -->
+  <header id="top-hud" class="fixed top-0 left-0 right-0 z-10 pointer-events-none safe-top flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2">
+
+    <!-- Brand Identity & Mobile Actions Row -->
+    <div class="pointer-events-auto flex items-center justify-between gap-3">
+      <div class="glass-panel rounded-full px-3.5 py-1.5 flex items-center">
+        <h1 class="brand-font text-sm sm:text-base font-semibold tracking-[0.26em] text-white">MONOBRICK</h1>
+      </div>
+
+      <!-- Mobile X-Ray, Buy & Auto-Rotate -->
+      <div class="flex md:hidden items-center gap-1.5">
+        <button id="btn-xray-mob" class="xray-toggle glass-panel px-2.5 py-1.5 rounded-xl text-[11px] text-zinc-200 hover:text-white flex items-center gap-1.5 transition" title="Toggle X-Ray Internals">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="3 2"></rect>
+            <circle cx="12" cy="12" r="4"></circle>
+          </svg>
+          <span>X-Ray</span>
+        </button>
+        <button id="btn-buy-mob" class="buy-cta-btn px-2.5 py-1.5 rounded-xl text-[11px] font-semibold">Buy</button>
+        <button id="btn-autorotate-mob" class="orbit-toggle glass-panel p-2 rounded-xl text-zinc-200 hover:text-white transition" title="Auto-Rotate">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+            <path d="M21 3v5h-5" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- X-Ray Toggle + Exposure Slider + Orbit + Buy CTA -->
+    <div class="pointer-events-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+      <!-- Desktop X-Ray Button -->
+      <button id="btn-xray" class="hidden md:flex xray-toggle glass-panel px-3 py-1.5 rounded-full text-xs text-zinc-200 hover:text-white items-center gap-1.5 transition" title="Toggle X-Ray Internal Architecture">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="3 2"></rect>
+          <circle cx="12" cy="12" r="4"></circle>
+        </svg>
+        <span>X-Ray</span>
+      </button>
+
+      <!-- Balanced Brightness / Exposure Slider -->
+      <div class="glass-panel rounded-full px-2.5 py-1 flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-zinc-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+        <input id="exposure-slider" type="range" min="0.8" max="2.2" step="0.05" value="1.35" class="studio-slider w-16 sm:w-20" title="Adjust Studio Exposure" />
+        <span id="exposure-val" class="text-[10px] font-medium text-zinc-300 w-7 text-right">1.35</span>
+      </div>
+
+      <!-- Desktop Auto-Rotate & Buy Now -->
+      <div class="hidden md:flex items-center gap-1.5">
+        <button id="btn-autorotate" class="orbit-toggle glass-panel px-3 py-1.5 rounded-full text-xs text-zinc-200 hover:text-white flex items-center gap-1.5 transition" title="Toggle Auto-Rotate">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+            <path d="M21 3v5h-5" />
+          </svg>
+          <span>Orbit</span>
+        </button>
+        <button id="btn-buy-top" class="buy-cta-btn px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5" title="Pre-Order MONOBRICK">
+          <span>Buy Now</span>
+          <span class="opacity-75">₹24,999</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- LEFT-SIDE EDITORIAL FEATURES LIST (Unobtrusive, Clear of 3D Speaker) -->
+  <aside id="left-features" class="fixed left-5 xl:left-7 top-1/2 -translate-y-1/2 z-10 pointer-events-none hidden lg:flex flex-col gap-3 w-56">
+    <div class="glass-panel rounded-2xl p-4 pointer-events-auto">
+      <div class="text-[10px] uppercase tracking-[0.22em] text-zinc-400 mb-3">Acoustic Highlights</div>
+      <ul class="space-y-2.5 text-xs text-zinc-200">
+        <li class="feature-row flex items-center gap-2.5">
+          <svg class="w-4 h-4 text-zinc-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M3 12h2M7 8v8M11 5v14M15 8v8M19 10v4M21 12h1" stroke-linecap="round"/>
+          </svg>
+          <span>30W Surround Sound</span>
+        </li>
+        <li class="feature-row flex items-center gap-2.5">
+          <svg class="w-4 h-4 text-zinc-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/>
+          </svg>
+          <span>Crystal Clear Sound</span>
+        </li>
+        <li class="feature-row flex items-center gap-2.5">
+          <svg class="w-4 h-4 text-zinc-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="4" y="7" width="16" height="10" rx="5"/>
+            <rect x="8" y="10" width="8" height="4" rx="2"/>
+          </svg>
+          <span>Deep Precision Bass</span>
+        </li>
+        <li class="feature-row flex items-center gap-2.5">
+          <svg class="w-4 h-4 text-zinc-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="7"/>
+            <circle cx="12" cy="12" r="2.5"/>
+            <path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke-linecap="round"/>
+          </svg>
+          <span>Replaceable Drivers</span>
+        </li>
+        <li class="feature-row flex items-center gap-2.5">
+          <svg class="w-4 h-4 text-zinc-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M12 3.5C12 3.5 6 10.2 6 14.5a6 6 0 0 0 12 0C18 10.2 12 3.5 12 3.5z"/>
+          </svg>
+          <span>IPX7 Waterproof</span>
+        </li>
+        <li class="feature-row flex items-center gap-2.5">
+          <svg class="w-4 h-4 text-zinc-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="6" y="3" width="12" height="18" rx="2.5"/>
+            <line x1="10" y1="17" x2="14" y2="17" stroke-linecap="round"/>
+          </svg>
+          <span>AMOLED Touch Display</span>
+        </li>
+        <li class="feature-row flex items-center gap-2.5">
+          <svg class="w-4 h-4 text-zinc-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/>
+            <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>
+          </svg>
+          <span>PVD Metal &amp; Glass Build</span>
+        </li>
+      </ul>
+    </div>
+  </aside>
+
+  <!-- RIGHT-SIDE FLAGSHIP STOREFRONT CARD (Desktop XL) -->
+  <aside id="right-commerce" class="fixed right-5 xl:right-7 top-1/2 -translate-y-1/2 z-10 pointer-events-none hidden xl:flex flex-col gap-3 w-60">
+    <div class="glass-panel rounded-2xl p-4 pointer-events-auto">
+      <div class="flex items-center justify-between mb-1.5">
+        <span class="text-[10px] uppercase tracking-[0.2em] text-zinc-400">Founder's Batch</span>
+        <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/20">In Stock</span>
+      </div>
+      <div class="brand-font text-base font-semibold text-white tracking-wide">MONOBRICK S1</div>
+      <p class="text-[11px] text-zinc-400 mt-0.5 leading-relaxed">Sculpted home decor meets precision 30W acoustic engineering.</p>
+
+      <div class="mt-3.5 pt-3 border-t border-white/10 flex items-baseline justify-between">
+        <div>
+          <div class="text-lg font-semibold text-white">₹24,999</div>
+          <div class="text-[10px] text-zinc-400">Free insured shipping</div>
+        </div>
+        <div class="text-[10px] text-zinc-300 text-right">
+          <div>2-Yr Warranty</div>
+          <div class="text-zinc-500">Modular Parts</div>
+        </div>
+      </div>
+
+      <button id="btn-buy-card" class="mt-3.5 w-full buy-cta-btn py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5">
+        <span>Order MONOBRICK</span>
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M5 12h14M13 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+  </aside>
+
+  <!-- INTERACTIVE MOCK CHECKOUT / PRE-ORDER MODAL (No alert()) -->
+  <div id="buy-modal" class="modal-hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/65 backdrop-blur-md">
+    <div class="glass-panel rounded-3xl w-full max-w-md p-5 sm:p-6 relative border border-white/15">
+      <button id="close-buy-modal" class="absolute top-4 right-4 p-1.5 rounded-full hover:bg-white/10 text-zinc-400 hover:text-white transition" title="Close">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round"/>
+        </svg>
+      </button>
+
+      <!-- Step 1: Configuration -->
+      <div id="modal-step-config">
+        <div class="text-[10px] uppercase tracking-[0.24em] text-zinc-400">Configure Your Unit</div>
+        <h2 class="brand-font text-xl font-semibold text-white mt-0.5 tracking-wide">MONOBRICK S1</h2>
+        <p class="text-xs text-zinc-400 mt-1">PVD Obsidian Metal • Seamless AMOLED • Modular Drivers</p>
+
+        <!-- Edition Selector -->
+        <div class="mt-4 space-y-2">
+          <button data-edition="standard" data-price="24999" class="edition-opt w-full text-left p-3 rounded-2xl border border-white/40 bg-white/10 flex items-center justify-between transition">
+            <div>
+              <div class="text-xs font-semibold text-white">Standard Obsidian</div>
+              <div class="text-[11px] text-zinc-400">30W Stereo + Racetrack Woofer • USB-C Cable</div>
+            </div>
+            <div class="text-sm font-semibold text-white">₹24,999</div>
+          </button>
+
+          <button data-edition="founders" data-price="29999" class="edition-opt w-full text-left p-3 rounded-2xl border border-white/10 bg-white/5 hover:bg-white/10 flex items-center justify-between transition">
+            <div>
+              <div class="text-xs font-semibold text-white">Founder's Edition <span class="text-[10px] px-1.5 py-0.5 ml-1 rounded bg-amber-300/20 text-amber-200">Limited</span></div>
+              <div class="text-[11px] text-zinc-400">Laser-engraved serial # + Extra Driver Kit</div>
+            </div>
+            <div class="text-sm font-semibold text-white">₹29,999</div>
+          </button>
+        </div>
+
+        <!-- Quantity & Total -->
+        <div class="mt-4 pt-3.5 border-t border-white/10 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-zinc-400">Qty</span>
+            <div class="flex items-center gap-1 bg-white/5 border border-white/10 rounded-full p-0.5">
+              <button id="qty-minus" class="w-6 h-6 rounded-full hover:bg-white/10 text-zinc-200 text-xs flex items-center justify-center">−</button>
+              <span id="qty-val" class="text-xs font-medium text-white w-5 text-center">1</span>
+              <button id="qty-plus" class="w-6 h-6 rounded-full hover:bg-white/10 text-zinc-200 text-xs flex items-center justify-center">+</button>
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="text-[10px] text-zinc-400 uppercase tracking-wider">Total (Incl. GST)</div>
+            <div id="modal-total" class="text-lg font-semibold text-white">₹24,999</div>
+          </div>
+        </div>
+
+        <button id="confirm-fake-order" class="mt-4 w-full buy-cta-btn py-3 rounded-2xl text-xs sm:text-sm font-semibold">
+          Reserve Unit • Demo Checkout
+        </button>
+        <p class="text-[10px] text-zinc-500 text-center mt-2">Showcase demo checkout — no real payment is processed.</p>
+      </div>
+
+      <!-- Step 2: Order Reserved Confirmation -->
+      <div id="modal-step-done" class="hidden text-center py-4">
+        <div class="w-12 h-12 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 flex items-center justify-center mx-auto mb-3">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="text-[10px] uppercase tracking-[0.24em] text-emerald-300">Reservation Confirmed</div>
+        <h3 class="brand-font text-xl font-semibold text-white mt-1">Welcome to MONOBRICK</h3>
+        <p id="order-summary-text" class="text-xs text-zinc-400 mt-2 leading-relaxed">
+          Your unit has been reserved in the Founder's batch.
+        </p>
+        <div class="mt-4 p-3 rounded-2xl bg-white/5 border border-white/10 text-xs text-zinc-300 flex items-center justify-between">
+          <span class="text-zinc-400">Reservation ID</span>
+          <span id="order-ref-id" class="font-mono font-semibold text-white">#MB-0042</span>
+        </div>
+        <button id="done-close-modal" class="mt-4 w-full glass-pill py-2.5 rounded-2xl text-xs font-medium text-white">
+          Back to 3D Showcase
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Subtle Notification Toast (No alert()) -->
+  <div id="toast-msg" class="fixed top-20 left-1/2 -translate-x-1/2 z-20 pointer-events-none opacity-0 transition-opacity duration-300 glass-panel px-4 py-1.5 rounded-full text-xs text-white text-center max-w-[90vw]">
+    Loaded audio
+  </div>
+
+  <!-- BOTTOM FLOATING DOCK (Compact & Safe-Area Aware) -->
+  <footer id="bottom-hud" class="fixed bottom-0 left-0 right-0 z-10 pointer-events-none safe-bottom flex flex-col items-center gap-1.5">
+
+    <!-- Camera Angle Presets -->
+    <div class="pointer-events-auto max-w-full overflow-x-auto no-scrollbar">
+      <div class="glass-panel rounded-full p-1 flex items-center gap-1 w-max mx-auto">
+        <button data-view="hero" class="cam-btn glass-pill active px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs">Hero 3/4</button>
+        <button data-view="front" class="cam-btn glass-pill px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs">Front AMOLED</button>
+        <button data-view="top" class="cam-btn glass-pill px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs">Top Grille</button>
+        <button data-view="rear" class="cam-btn glass-pill px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs">Rear Ports</button>
+        <button data-view="bottom" class="cam-btn glass-pill px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs">Bottom Base</button>
+      </div>
+    </div>
+
+    <!-- Compact Media & Local Audio Bar -->
+    <div class="pointer-events-auto glass-panel rounded-2xl sm:rounded-full px-3 py-1.5 flex items-center justify-between gap-2 sm:gap-3.5 w-full max-w-xl">
+
+      <!-- Dynamic Album Art Thumb & Track Info -->
+      <div class="flex items-center gap-2 min-w-0 flex-1">
+        <div id="hud-album-thumb" class="w-8 h-8 rounded-lg bg-black border border-white/15 flex items-center justify-center shrink-0 overflow-hidden">
+          <svg class="w-5 h-5 text-white" viewBox="0 0 64 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M2 12 Q 6 2, 10 12 T 18 12 T 26 12 T 32 12 T 38 12 T 46 12 T 54 12 T 62 12" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div id="hud-track-title" class="text-xs sm:text-sm font-medium text-white truncate">Do I Wanna Know?</div>
+          <div id="hud-track-artist" class="text-[10px] sm:text-[11px] text-zinc-400 truncate">Arctic Monkeys • track.mp3</div>
+        </div>
+      </div>
+
+      <!-- Playback Controls -->
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="hud-prev" class="p-1.5 rounded-full hover:bg-white/10 text-zinc-300 hover:text-white transition" title="Previous Track">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+        </button>
+        <button id="hud-play" class="w-8 h-8 rounded-full accent-play-btn flex items-center justify-center hover:scale-105 shadow-md" title="Play / Pause">
+          <svg id="hud-play-icon" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+        </button>
+        <button id="hud-next" class="p-1.5 rounded-full hover:bg-white/10 text-zinc-300 hover:text-white transition" title="Next Track">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+        </button>
+      </div>
+
+      <!-- Mute + Load Local Audio from D:\Monobrick -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="hud-sound" class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-full border border-white/15 bg-white/5 hover:bg-white/15 text-[11px] text-zinc-300 flex items-center gap-1.5 transition" title="Toggle Audio">
+          <svg id="sound-wave-icon" class="w-3.5 h-3.5 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+          <span id="hud-sound-label" class="hidden sm:inline">Muted</span>
+        </button>
+
+        <button id="btn-load-audio" class="px-2.5 py-1.5 rounded-full accent-load-btn text-[11px] font-medium flex items-center gap-1" title="Load MP3/WAV from D:\Monobrick">
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 5v14M5 12h14"></path>
+          </svg>
+          <span class="hidden sm:inline">Load MP3</span>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- MAIN THREE.JS APPLICATION -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    // =========================================================================
+    // 1. TRACKLIST (2 TRACKS ONLY) & MATERIAL YOU DYNAMIC ACCENT ENGINE
+    // =========================================================================
+    const tracks = [
+      {
+        title: "Do I Wanna Know?",
+        artist: "Arctic Monkeys • track.mp3",
+        duration: 272,
+        elapsed: 0,
+        waveType: "am",
+        coverUrl: null,
+        coverImg: null,
+        accent: "#ffffff",
+        accentSoft: "rgba(255, 255, 255, 0.16)",
+        accentOn: "#09090b",
+        freq: 110,
+        audioUrl: "./track.mp3",
+        useNativeAudio: true
+      },
+      {
+        title: "Neon Horizon",
+        artist: "SoundHelix • Online Track",
+        duration: 372,
+        elapsed: 0,
+        waveType: "art",
+        coverUrl: "https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?auto=format&fit=crop&w=600&q=80",
+        coverImg: null,
+        accent: "#ff7ab6",
+        accentSoft: "rgba(255, 122, 182, 0.22)",
+        accentOn: "#120910",
+        freq: 138.59,
+        audioUrl: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",
+        useNativeAudio: true
+      }
+    ];
+
+    const state = {
+      trackIndex: 0,
+      isPlaying: true,
+      shuffle: false,
+      repeat: true,
+      autoRotate: false,
+      xrayMode: false,
+      xrayProgress: 0,
+      soundEnabled: false,
+      envMode: 'obsidian',
+      currentView: 'hero',
+      wavePhase: 0,
+      exposure: 1.35,
+      usingRealAudio: false,
+      nativeSrcAvailable: true
+    };
+
+    // Subtle Toast Notification Helper
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast-msg');
+      if (!el) return;
+      el.textContent = msg;
+      el.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.style.opacity = '0';
+      }, 2600);
+    }
+
+    // Viewport Helper (Respects Mobile VisualViewport / Browser Tabs)
+    function getViewportSize() {
+      if (window.visualViewport) {
+        return { w: window.visualViewport.width, h: window.visualViewport.height };
+      }
+      return { w: window.innerWidth, h: window.innerHeight };
+    }
+
+    // Sample Vibrant Material You Accent Color from Loaded Album Artwork
+    function sampleDominantAccent(img) {
+      try {
+        const c = document.createElement('canvas');
+        c.width = 32;
+        c.height = 32;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0, 32, 32);
+        const data = ctx.getImageData(0, 0, 32, 32).data;
+        let bestR = 255, bestG = 122, bestB = 182, bestScore = -1;
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i], g = data[i + 1], b = data[i + 2];
+          const max = Math.max(r, g, b);
+          const min = Math.min(r, g, b);
+          const sat = max === 0 ? 0 : (max - min) / max;
+          const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+          const score = sat * 1.4 + (lum > 0.32 && lum < 0.85 ? 0.6 : 0.1);
+          if (score > bestScore && max > 95) {
+            bestScore = score;
+            bestR = r; bestG = g; bestB = b;
+          }
+        }
+        // Boost luminance slightly for crisp contrast on AMOLED pitch-black
+        const boost = 1.15;
+        const r = Math.min(255, Math.round(bestR * boost));
+        const g = Math.min(255, Math.round(bestG * boost));
+        const b = Math.min(255, Math.round(bestB * boost));
+        const hex = '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        return {
+          accent: hex,
+          accentSoft: `rgba(${r}, ${g}, ${b}, 0.22)`,
+          accentOn: lum > 0.52 ? '#0b0b0e' : '#ffffff'
+        };
+      } catch (err) {
+        return null;
+      }
+    }
+
+    // Preload Online Album Cover & Extract Material You Accent Palette
+    function preloadOnlineArtworks() {
+      tracks.forEach((tr, idx) => {
+        if (!tr.coverUrl) return;
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          tr.coverImg = img;
+          const palette = sampleDominantAccent(img);
+          if (palette) {
+            tr.accent = palette.accent;
+            tr.accentSoft = palette.accentSoft;
+            tr.accentOn = palette.accentOn;
+          }
+          if (state.trackIndex === idx) {
+            applyAccentTheme(tr);
+            renderAmoledScreen();
+          }
+        };
+        img.onerror = () => {
+          tr.coverImg = null;
+        };
+        img.src = tr.coverUrl;
+      });
+    }
+
+    function applyAccentTheme(track) {
+      const root = document.documentElement;
+      root.style.setProperty('--accent', track.accent || '#ffffff');
+      root.style.setProperty('--accent-soft', track.accentSoft || 'rgba(255, 255, 255, 0.16)');
+      root.style.setProperty('--accent-on', track.accentOn || '#09090b');
+
+      // Sync HUD Album Art Thumbnail
+      const thumb = document.getElementById('hud-album-thumb');
+      if (thumb) {
+        if (track.coverUrl && track.coverImg) {
+          thumb.innerHTML = `<img src="${track.coverUrl}" alt="Album Art" class="w-full h-full object-cover" />`;
+        } else if (track.waveType === 'art') {
+          thumb.innerHTML = `<div class="w-full h-full" style="background: linear-gradient(135deg, ${track.accent}, #2b1055);"></div>`;
+        } else {
+          thumb.innerHTML = `<svg class="w-5 h-5" style="color:${track.accent}" viewBox="0 0 64 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M2 12 Q 6 2, 10 12 T 18 12 T 26 12 T 32 12 T 38 12 T 46 12 T 54 12 T 62 12" /></svg>`;
+        }
+      }
+
+      // Gently tint internal X-Ray rim accent light
+      if (typeof xrayEdgesMat !== 'undefined') {
+        xrayEdgesMat.color.set(track.accent === '#ffffff' ? '#9ec5ff' : track.accent);
+      }
+    }
+
+    // =========================================================================
+    // 2. AUDIO ENGINE (NATIVE ./track.mp3 + ONLINE MP3 + LOCAL BLOB FFT + SYNTH)
+    // =========================================================================
+    const nativeAudioEl = new Audio();
+    nativeAudioEl.preload = 'metadata';
+
+    const localBlobAudioEl = new Audio();
+    localBlobAudioEl.preload = 'auto';
+
+    let audioCtx = null;
+    let analyser = null;
+    let freqData = new Uint8Array(64);
+    let localMediaSource = null;
+
+    // Fallback warm synth nodes (only activated if MP3 file is missing in sandbox)
+    let synthGain = null;
+    let synthOsc1 = null;
+    let synthOsc2 = null;
+
+    function getActiveHtmlAudio() {
+      const tr = tracks[state.trackIndex];
+      return tr.useNativeAudio ? nativeAudioEl : localBlobAudioEl;
+    }
+
+    function ensureAudioContextForLocalBlob() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 128;
+        freqData = new Uint8Array(analyser.frequencyBinCount);
+      }
+      if (!localMediaSource) {
+        localMediaSource = audioCtx.createMediaElementSource(localBlobAudioEl);
+        localMediaSource.connect(analyser);
+        analyser.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function startFallbackSynth(play) {
+      try {
+        if (!play) {
+          if (synthGain && audioCtx) {
+            synthGain.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.1);
+          }
+          return;
+        }
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (!synthGain) {
+          synthGain = audioCtx.createGain();
+          synthGain.gain.value = 0.0;
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = 320;
+          synthOsc1 = audioCtx.createOscillator();
+          synthOsc2 = audioCtx.createOscillator();
+          synthOsc1.type = 'sine';
+          synthOsc2.type = 'triangle';
+          synthOsc1.connect(filter);
+          synthOsc2.connect(filter);
+          filter.connect(synthGain);
+          synthGain.connect(audioCtx.destination);
+          synthOsc1.start();
+          synthOsc2.start();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const f = tracks[state.trackIndex].freq || 110;
+        synthOsc1.frequency.setTargetAtTime(f, audioCtx.currentTime, 0.15);
+        synthOsc2.frequency.setTargetAtTime(f * 1.5, audioCtx.currentTime, 0.15);
+        synthGain.gain.setTargetAtTime(0.06, audioCtx.currentTime, 0.15);
+      } catch (err) {
+        // Silently ignore if browser blocks audio before gesture
+      }
+    }
+
+    function loadTrackAudioSource(track, autoPlayIfSoundOn = false) {
+      nativeAudioEl.pause();
+      localBlobAudioEl.pause();
+      startFallbackSynth(false);
+
+      const el = track.useNativeAudio ? nativeAudioEl : localBlobAudioEl;
+      if (el.src !== new URL(track.audioUrl, window.location.href).href) {
+        el.src = track.audioUrl;
+      }
+
+      el.onloadedmetadata = () => {
+        if (isFinite(el.duration) && el.duration > 1) {
+          track.duration = Math.floor(el.duration);
+        }
+      };
+
+      el.onended = () => {
+        if (state.repeat) {
+          el.currentTime = 0;
+          track.elapsed = 0;
+          el.play().catch(() => {});
+        } else {
+          handleScreenAction('next');
+        }
+      };
+
+      if (autoPlayIfSoundOn && state.soundEnabled && state.isPlaying) {
+        if (!track.useNativeAudio) ensureAudioContextForLocalBlob();
+        el.play().then(() => {
+          state.usingRealAudio = true;
+          startFallbackSynth(false);
+        }).catch(() => {
+          state.usingRealAudio = false;
+          startFallbackSynth(true);
+        });
+      }
+    }
+
+    function setSoundEnabled(enabled) {
+      state.soundEnabled = enabled;
+      const label = document.getElementById('hud-sound-label');
+      const icon = document.getElementById('sound-wave-icon');
+      const btn = document.getElementById('hud-sound');
+      const track = tracks[state.trackIndex];
+
+      if (enabled) {
+        if (label) label.textContent = 'Audio On';
+        btn?.classList.add('border-white/40', 'text-white');
+        if (icon) {
+          icon.innerHTML = `<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>`;
+          icon.classList.remove('text-zinc-400');
+          icon.classList.add('text-white');
+        }
+        loadTrackAudioSource(track, true);
+      } else {
+        nativeAudioEl.pause();
+        localBlobAudioEl.pause();
+        startFallbackSynth(false);
+        state.usingRealAudio = false;
+
+        if (label) label.textContent = 'Muted';
+        btn?.classList.remove('border-white/40', 'text-white');
+        if (icon) {
+          icon.innerHTML = `<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line>`;
+          icon.classList.add('text-zinc-400');
+          icon.classList.remove('text-white');
+        }
+      }
+    }
+
+    // Local Audio File Picker (Load any MP3/WAV from D:\Monobrick)
+    const fileInput = document.getElementById('local-audio-input');
+    document.getElementById('btn-load-audio').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const objUrl = URL.createObjectURL(file);
+      const cleanName = file.name.replace(/\.[^/.]+$/, '');
+      const current = tracks[0];
+      current.title = cleanName;
+      current.artist = `Local File • ${file.name}`;
+      current.audioUrl = objUrl;
+      current.useNativeAudio = false;
+      current.elapsed = 0;
+
+      state.trackIndex = 0;
+      state.isPlaying = true;
+      syncHudAndScreen();
+      setSoundEnabled(true);
+      showToast(`Playing: ${file.name}`);
+      fileInput.value = '';
+    });
+
+    // =========================================================================
+    // 3. THREE.JS SCENE, RENDERER & 360° OBSIDIAN RIM STUDIO LIGHTING RIG
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x13161d);
+    scene.fog = new THREE.FogExp2(0x13161d, 0.024);
+
+    const initSize = getViewportSize();
+    const camera = new THREE.PerspectiveCamera(35, initSize.w / Math.max(1, initSize.h), 0.1, 100);
+    camera.position.set(-2.95, 1.65, 4.75);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(initSize.w, initSize.h);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = state.exposure;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    // Rich 360° PMREM Reflection Environment (Prevents Crushed Black Angles)
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const envRT = pmremGenerator.fromScene(roomEnv, 0.035);
+    scene.environment = envRT.texture;
+    roomEnv.dispose();
+    pmremGenerator.dispose();
+
+    // Multi-Directional 360° Obsidian Rim Studio Lighting Rig
+    const hemiLight = new THREE.HemisphereLight(0xdce7ff, 0x3b352f, 1.35);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xf6f8ff, 2.45);
+    keyLight.position.set(4.5, 6.2, 4.8);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 2048;
+    keyLight.shadow.mapSize.height = 2048;
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 20;
+    keyLight.shadow.bias = -0.0004;
+    scene.add(keyLight);
+
+    // Strong Left & Right Softbox Rim Lights (Keeps vertical edges & side panels visible from all angles)
+    const rimLeft = new THREE.DirectionalLight(0x9ec5ff, 2.05);
+    rimLeft.position.set(-5.8, 3.2, -1.8);
+    scene.add(rimLeft);
+
+    const rimRight = new THREE.DirectionalLight(0xffe6cc, 1.75);
+    rimRight.position.set(5.6, 2.4, -2.5);
+    scene.add(rimRight);
+
+    // Dedicated Rear Fill Light (Illuminates USB-C, USB-A, AUX & CE/FC/ISI marks clearly)
+    const rearFill = new THREE.DirectionalLight(0xdbe4ff, 1.65);
+    rearFill.position.set(0.4, 1.8, -5.8);
+    scene.add(rearFill);
+
+    // Dedicated Bottom Bounce Light (Illuminates X-Cross Batten Stand & Bottom Grille)
+    const bottomBounce = new THREE.PointLight(0xeef4ff, 2.6, 10);
+    bottomBounce.position.set(0.6, -2.6, 1.4);
+    scene.add(bottomBounce);
+
+    const frontFill = new THREE.PointLight(0xffffff, 1.25, 12);
+    frontFill.position.set(-2.4, 1.2, 3.6);
+    scene.add(frontFill);
+
+    // Compact Circular Studio Pedestal Base (Small & Clean, No Huge Horizon Floor)
+    const pedestalGroup = new THREE.Group();
+    pedestalGroup.position.y = -1.268;
+    scene.add(pedestalGroup);
+
+    const floorGeo = new THREE.CylinderGeometry(1.42, 1.48, 0.055, 72);
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: 0x1a1e28,
+      roughness: 0.42,
+      metalness: 0.38
+    });
+    const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+    floorMesh.receiveShadow = true;
+    pedestalGroup.add(floorMesh);
+
+    const pedestalRimMat = new THREE.MeshStandardMaterial({
+      color: 0x3a4152,
+      metalness: 0.85,
+      roughness: 0.25
+    });
+    const pedestalRim = new THREE.Mesh(new THREE.TorusGeometry(1.42, 0.011, 16, 96), pedestalRimMat);
+    pedestalRim.rotation.x = Math.PI / 2;
+    pedestalRim.position.y = 0.027;
+    pedestalGroup.add(pedestalRim);
+
+    const pedestalUnderRing = new THREE.Mesh(new THREE.TorusGeometry(1.46, 0.008, 12, 96), pedestalRimMat);
+    pedestalUnderRing.rotation.x = Math.PI / 2;
+    pedestalUnderRing.position.y = -0.024;
+    pedestalGroup.add(pedestalUnderRing);
+
+    // =========================================================================
+    // 4. PROCEDURAL TEXTURES (GRILLES, AMOLED SCREEN, REGULATORY MARKS, PCB)
+    // =========================================================================
+
+    // 4A. Dark Anodized Micro-Perforated Speaker Grille Texture
+    function createGrilleTexture(mode = 'top-flat') {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#252830';
+      ctx.fillRect(0, 0, size, size);
+
+      const step = 12;
+      const radius = 3.5;
+
+      for (let y = step; y < size - step / 2; y += step) {
+        const offsetX = (Math.floor(y / step) % 2) * (step * 0.5);
+        for (let x = step; x < size - step / 2; x += step) {
+          const cx = x + offsetX;
+          const cy = y;
+          if (mode === 'bottom-circle') {
+            const dx = cx - size / 2;
+            const dy = cy - size / 2;
+            if (Math.sqrt(dx * dx + dy * dy) > size * 0.44) continue;
+          }
+          // Subtle anodized rim highlight
+          ctx.beginPath();
+          ctx.arc(cx, cy + 0.5, radius + 0.6, 0, Math.PI * 2);
+          ctx.fillStyle = '#404552';
+          ctx.fill();
+
+          // Deep acoustic perforation hole
+          ctx.beginPath();
+          ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+          ctx.fillStyle = '#07080a';
+          ctx.fill();
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 8;
+      return tex;
+    }
+
+    // 4B. Seamless Front Glass + Borderless AMOLED Material You UI Canvas
+    const screenCanvas = document.createElement('canvas');
+    screenCanvas.width = 768;
+    screenCanvas.height = 1800;
+    const sCtx = screenCanvas.getContext('2d');
+
+    const screenTexture = new THREE.CanvasTexture(screenCanvas);
+    screenTexture.colorSpace = THREE.SRGBColorSpace;
+    screenTexture.anisotropy = 8;
+
+    const screenButtons = [
+      { id: 'shuffle', x: 0.21, y: 0.725, r: 0.048 },
+      { id: 'prev',    x: 0.355, y: 0.725, r: 0.048 },
+      { id: 'play',    x: 0.50, y: 0.725, r: 0.068 },
+      { id: 'next',    x: 0.645, y: 0.725, r: 0.048 },
+      { id: 'repeat',  x: 0.79, y: 0.725, r: 0.048 }
+    ];
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    function drawRoundedRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    function renderAmoledScreen() {
+      const W = screenCanvas.width;
+      const H = screenCanvas.height;
+      const track = tracks[state.trackIndex];
+      const accent = track.accent || '#ffffff';
+      const accentOn = track.accentOn || '#09090b';
+
+      // 1. Pitch-black seamless obsidian glass background (zero bezels)
+      sCtx.fillStyle = '#040406';
+      sCtx.fillRect(0, 0, W, H);
+
+      // Subtle dynamic Material You ambient aura behind album card
+      const auraGrad = sCtx.createRadialGradient(W * 0.5, H * 0.31, 40, W * 0.5, H * 0.31, W * 0.58);
+      auraGrad.addColorStop(0, track.accentSoft || 'rgba(255,255,255,0.08)');
+      auraGrad.addColorStop(1, 'rgba(4,4,6,0)');
+      sCtx.fillStyle = auraGrad;
+      sCtx.fillRect(0, 0, W, H * 0.65);
+
+      // 2. Square 1:1 Unstretched Album Art Card
+      const cardSize = W * 0.74;
+      const cardX = (W - cardSize) * 0.5;
+      const cardY = H * 0.14;
+
+      sCtx.save();
+      drawRoundedRect(sCtx, cardX, cardY, cardSize, cardSize, 42);
+      sCtx.fillStyle = '#0d0e12';
+      sCtx.fill();
+      sCtx.lineWidth = 2;
+      sCtx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
+      sCtx.stroke();
+      sCtx.clip();
+
+      const centerY = cardY + cardSize * 0.5;
+      if (track.waveType === 'art') {
+        if (track.coverImg) {
+          // Cover-fit online album art cleanly inside 1:1 card
+          const img = track.coverImg;
+          const scale = Math.max(cardSize / img.width, cardSize / img.height);
+          const dw = img.width * scale;
+          const dh = img.height * scale;
+          sCtx.drawImage(img, cardX + (cardSize - dw) * 0.5, cardY + (cardSize - dh) * 0.5, dw, dh);
+
+          // Subtle live equalizer shimmer strip at bottom of album art
+          const grad = sCtx.createLinearGradient(0, cardY + cardSize * 0.7, 0, cardY + cardSize);
+          grad.addColorStop(0, 'rgba(0,0,0,0)');
+          grad.addColorStop(1, 'rgba(0,0,0,0.55)');
+          sCtx.fillStyle = grad;
+          sCtx.fillRect(cardX, cardY + cardSize * 0.7, cardSize, cardSize * 0.3);
+        } else {
+          // Vibrant offline synthwave artwork fallback
+          const bg = sCtx.createLinearGradient(cardX, cardY, cardX + cardSize, cardY + cardSize);
+          bg.addColorStop(0, '#1e0b36');
+          bg.addColorStop(0.55, '#6a1b6d');
+          bg.addColorStop(1, '#ff7ab6');
+          sCtx.fillStyle = bg;
+          sCtx.fillRect(cardX, cardY, cardSize, cardSize);
+
+          // Glowing synth sun
+          sCtx.beginPath();
+          sCtx.arc(cardX + cardSize * 0.5, cardY + cardSize * 0.48, cardSize * 0.26, 0, Math.PI * 2);
+          sCtx.fillStyle = 'rgba(255, 226, 173, 0.88)';
+          sCtx.fill();
+        }
+
+        // Crisp live Material You sound bars overlaid gently at bottom edge of cover
+        const barCount = 16;
+        const barAreaW = cardSize * 0.58;
+        const startX = cardX + (cardSize - barAreaW) * 0.5;
+        const barW = (barAreaW / barCount) * 0.5;
+        sCtx.fillStyle = 'rgba(255,255,255,0.88)';
+        for (let i = 0; i < barCount; i++) {
+          const anim = state.isPlaying ? (0.3 + 0.7 * Math.abs(Math.sin(i * 0.8 + state.wavePhase * 1.1))) : 0.22;
+          const bh = 12 + anim * 34;
+          const bx = startX + i * (barAreaW / barCount);
+          drawRoundedRect(sCtx, bx, cardY + cardSize - 26 - bh, barW, bh, barW * 0.5);
+          sCtx.fill();
+        }
+      } else {
+        // Iconic Arctic Monkeys 'AM' Dual-Envelope White Soundwave
+        sCtx.beginPath();
+        sCtx.strokeStyle = '#f8f8fa';
+        sCtx.lineWidth = 7.5;
+        sCtx.lineCap = 'round';
+        sCtx.lineJoin = 'round';
+
+        const padX = cardSize * 0.08;
+        const waveW = cardSize - padX * 2;
+        const steps = 160;
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const x = cardX + padX + t * waveW;
+          const env1 = Math.sin(Math.PI * Math.min(1, t * 2));
+          const env2 = Math.sin(Math.PI * Math.max(0, (t - 0.5) * 2));
+          const envelope = Math.pow(env1 + env2, 1.35) * (cardSize * 0.22);
+          const carrier = Math.sin(t * Math.PI * 26 - state.wavePhase);
+          const y = centerY + carrier * envelope;
+          if (i === 0) sCtx.moveTo(x, y);
+          else sCtx.lineTo(x, y);
+        }
+        sCtx.stroke();
+      }
+      sCtx.restore();
+
+      // 3. Track Title & Artist
+      sCtx.textAlign = 'center';
+      sCtx.fillStyle = '#ffffff';
+      sCtx.font = '500 38px Inter, sans-serif';
+      sCtx.fillText(track.title.length > 22 ? track.title.slice(0, 21) + '…' : track.title, W * 0.5, H * 0.512);
+
+      sCtx.fillStyle = '#9a9aa6';
+      sCtx.font = '400 26px Inter, sans-serif';
+      const cleanArtist = track.artist.split('•')[0].trim();
+      sCtx.fillText(cleanArtist, W * 0.5, H * 0.544);
+
+      // 4. Material You Progress Bar with Dynamic Accent Color
+      const barX = W * 0.14;
+      const barW = W * 0.72;
+      const barY = H * 0.595;
+      const progress = Math.min(1, Math.max(0, track.elapsed / Math.max(1, track.duration)));
+
+      drawRoundedRect(sCtx, barX, barY - 4, barW, 8, 4);
+      sCtx.fillStyle = '#272830';
+      sCtx.fill();
+
+      const activeW = Math.max(10, barW * progress);
+      drawRoundedRect(sCtx, barX, barY - 4, activeW, 8, 4);
+      sCtx.fillStyle = accent;
+      sCtx.fill();
+
+      const thumbX = barX + activeW;
+      drawRoundedRect(sCtx, thumbX - 4, barY - 18, 8, 36, 4);
+      sCtx.fillStyle = accent;
+      sCtx.fill();
+
+      sCtx.font = '400 22px Inter, sans-serif';
+      sCtx.fillStyle = '#858694';
+      sCtx.textAlign = 'left';
+      sCtx.fillText(formatTime(track.elapsed), barX, barY + 34);
+      sCtx.textAlign = 'right';
+      sCtx.fillText(formatTime(track.duration), barX + barW, barY + 34);
+
+      // 5. Circular Material You Media Controls
+      screenButtons.forEach((btn) => {
+        const bx = btn.x * W;
+        const by = btn.y * H;
+        const br = btn.r * W;
+
+        sCtx.beginPath();
+        sCtx.arc(bx, by, br, 0, Math.PI * 2);
+
+        if (btn.id === 'play') {
+          sCtx.fillStyle = accent;
+          sCtx.fill();
+        } else {
+          const isToggled = (btn.id === 'shuffle' && state.shuffle) || (btn.id === 'repeat' && state.repeat);
+          sCtx.fillStyle = isToggled ? '#272933' : '#16171c';
+          sCtx.fill();
+          if (isToggled) {
+            sCtx.lineWidth = 2.5;
+            sCtx.strokeStyle = accent;
+            sCtx.stroke();
+          }
+        }
+
+        sCtx.save();
+        sCtx.translate(bx, by);
+        const iconCol = btn.id === 'play' ? accentOn : '#e8e8ee';
+        sCtx.strokeStyle = iconCol;
+        sCtx.fillStyle = iconCol;
+        sCtx.lineWidth = 3.5;
+        sCtx.lineCap = 'round';
+        sCtx.lineJoin = 'round';
+
+        if (btn.id === 'play') {
+          if (state.isPlaying) {
+            drawRoundedRect(sCtx, -13, -15, 9, 30, 3);
+            sCtx.fill();
+            drawRoundedRect(sCtx, 4, -15, 9, 30, 3);
+            sCtx.fill();
+          } else {
+            sCtx.beginPath();
+            sCtx.moveTo(-10, -16);
+            sCtx.lineTo(16, 0);
+            sCtx.lineTo(-10, 16);
+            sCtx.closePath();
+            sCtx.fill();
+          }
+        } else if (btn.id === 'prev') {
+          sCtx.fillRect(-13, -11, 4, 22);
+          sCtx.beginPath();
+          sCtx.moveTo(12, -11);
+          sCtx.lineTo(-5, 0);
+          sCtx.lineTo(12, 11);
+          sCtx.closePath();
+          sCtx.fill();
+        } else if (btn.id === 'next') {
+          sCtx.fillRect(9, -11, 4, 22);
+          sCtx.beginPath();
+          sCtx.moveTo(-12, -11);
+          sCtx.lineTo(5, 0);
+          sCtx.lineTo(-12, 11);
+          sCtx.closePath();
+          sCtx.fill();
+        } else if (btn.id === 'shuffle') {
+          sCtx.beginPath();
+          sCtx.moveTo(-12, -8);
+          sCtx.lineTo(-3, -8);
+          sCtx.lineTo(5, 8);
+          sCtx.lineTo(12, 8);
+          sCtx.moveTo(-12, 8);
+          sCtx.lineTo(-3, 8);
+          sCtx.lineTo(5, -8);
+          sCtx.lineTo(12, -8);
+          sCtx.stroke();
+        } else if (btn.id === 'repeat') {
+          sCtx.beginPath();
+          sCtx.moveTo(-11, -3);
+          sCtx.lineTo(-11, -8);
+          sCtx.lineTo(11, -8);
+          sCtx.lineTo(11, -2);
+          sCtx.moveTo(11, 3);
+          sCtx.lineTo(11, 8);
+          sCtx.lineTo(-11, 8);
+          sCtx.lineTo(-11, 2);
+          sCtx.stroke();
+        }
+        sCtx.restore();
+      });
+
+      // 6. Lower Front Metallic Branding: "M O N O B R I C K"
+      sCtx.save();
+      sCtx.textAlign = 'center';
+      sCtx.fillStyle = '#c2c4cc';
+      sCtx.font = '500 26px "Space Grotesk", Inter, sans-serif';
+      sCtx.fillText('M O N O B R I C K', W * 0.5, H * 0.885);
+      sCtx.restore();
+
+      screenTexture.needsUpdate = true;
+    }
+
+    // 4C. Rear Laser-Etched Regulatory Certification Marks (CE, FC, ISI, WEEE Bin)
+    function createRegulatoryTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = 'rgba(220, 224, 234, 0.78)';
+      ctx.fillStyle = 'rgba(220, 224, 234, 0.78)';
+      ctx.lineWidth = 3;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      // CE
+      ctx.font = '600 32px Inter, sans-serif';
+      ctx.fillText('CE', 110, 64);
+
+      // FC
+      ctx.font = '700 32px Inter, sans-serif';
+      ctx.fillText('FC', 195, 64);
+
+      // ISI Emblem
+      ctx.strokeRect(255, 42, 50, 44);
+      ctx.font = '700 22px Inter, sans-serif';
+      ctx.fillText('ISI', 280, 65);
+
+      // Crossed-out WEEE Trash Bin Icon
+      const bx = 365, by = 64;
+      ctx.strokeRect(bx - 12, by - 14, 24, 28);
+      ctx.beginPath();
+      ctx.moveTo(bx - 16, by - 14);
+      ctx.lineTo(bx + 16, by - 14);
+      ctx.moveTo(bx - 18, by - 18);
+      ctx.lineTo(bx + 18, by + 18);
+      ctx.moveTo(bx + 18, by - 18);
+      ctx.lineTo(bx - 18, by + 18);
+      ctx.stroke();
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    // 4D. Detailed Internal Motherboard PCB Texture (Gold Traces, Silkscreen, Vias)
+    function createPcbTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 768;
+      const ctx = canvas.getContext('2d');
+
+      // Matte dark emerald-black audio PCB solder mask
+      ctx.fillStyle = '#0d1b17';
+      ctx.fillRect(0, 0, 512, 768);
+
+      // Subtle copper ground plane grid
+      ctx.strokeStyle = 'rgba(42, 118, 92, 0.28)';
+      ctx.lineWidth = 1.5;
+      for (let x = 24; x < 512; x += 24) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 768); ctx.stroke();
+      }
+      for (let y = 24; y < 768; y += 24) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+      }
+
+      // Gold-plated signal bus traces
+      ctx.strokeStyle = 'rgba(218, 178, 96, 0.72)';
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 14; i++) {
+        const sx = 46 + i * 31;
+        ctx.beginPath();
+        ctx.moveTo(sx, 40);
+        ctx.lineTo(sx, 210 + (i % 4) * 35);
+        ctx.lineTo(sx + (i % 2 === 0 ? 22 : -22), 255 + (i % 4) * 35);
+        ctx.lineTo(sx + (i % 2 === 0 ? 22 : -22), 720);
+        ctx.stroke();
+
+        // Gold plated via pads
+        ctx.beginPath();
+        ctx.arc(sx, 40, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#e6c068';
+        ctx.fill();
+      }
+
+      // PCB Silkscreen markings
+      ctx.fillStyle = 'rgba(235, 240, 238, 0.78)';
+      ctx.font = '600 20px "Space Grotesk", monospace';
+      ctx.fillText('MONOBRICK DSP-30W', 34, 78);
+      ctx.font = '400 14px Inter, monospace';
+      ctx.fillStyle = 'rgba(200, 215, 210, 0.58)';
+      ctx.fillText('REV 2.4  •  HI-RES DAC', 34, 102);
+      ctx.fillText('TOP: 2x STEREO + SUB', 34, 715);
+      ctx.fillText('BTM: CLARITY TWEETER', 34, 738);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    // =========================================================================
+    // 5. BUILD THE 3D MONOBRICK SPEAKER ASSEMBLY
+    // =========================================================================
+    const speakerGroup = new THREE.Group();
+    scene.add(speakerGroup);
+
+    const W = 1.0;
+    const H = 2.35;
+    const D = 1.0;
+
+    // 5A. Glossy Dark Obsidian-Gunmetal PVD Metal Chassis (Supports Smooth X-Ray Fade)
+    const pvdObsidianMat = new THREE.MeshPhysicalMaterial({
+      color: 0x262930,
+      metalness: 0.78,
+      roughness: 0.16,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+      reflectivity: 0.95,
+      envMapIntensity: 1.7,
+      transparent: true,
+      opacity: 1.0
+    });
+
+    const chassisGeo = new RoundedBoxGeometry(W, H, D, 6, 0.045);
+    const chassisMesh = new THREE.Mesh(chassisGeo, pvdObsidianMat);
+    chassisMesh.castShadow = true;
+    chassisMesh.receiveShadow = true;
+    speakerGroup.add(chassisMesh);
+
+    // Subtle X-Ray Architectural Rim Wireframe (visible only in X-Ray mode)
+    const xrayEdgesMat = new THREE.LineBasicMaterial({
+      color: 0x9ec5ff,
+      transparent: true,
+      opacity: 0.0
+    });
+    const xrayEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(W * 0.995, H * 0.995, D * 0.995)),
+      xrayEdgesMat
+    );
+    speakerGroup.add(xrayEdges);
+
+    // Dark Matte Anodized Gunmetal Material (for top trim, rear bay, bottom X-base)
+    const darkAnodizedMat = new THREE.MeshStandardMaterial({
+      color: 0x2c3039,
+      metalness: 0.72,
+      roughness: 0.36,
+      envMapIntensity: 1.3,
+      transparent: true,
+      opacity: 1.0
+    });
+
+    // 5B. Completely Flat Dark Anodized Micro-Perforated Top Speaker Grille
+    const topGrilleTex = createGrilleTexture('top-flat');
+    const topGrilleMat = new THREE.MeshStandardMaterial({
+      map: topGrilleTex,
+      bumpMap: topGrilleTex,
+      bumpScale: 0.014,
+      metalness: 0.56,
+      roughness: 0.46,
+      envMapIntensity: 0.95,
+      transparent: true,
+      opacity: 1.0
+    });
+
+    const topBezel = new THREE.Mesh(new RoundedBoxGeometry(W * 0.88, 0.024, D * 0.88, 4, 0.015), darkAnodizedMat);
+    topBezel.position.y = H * 0.5 - 0.005;
+    speakerGroup.add(topBezel);
+
+    const topGrilleMesh = new THREE.Mesh(new RoundedBoxGeometry(W * 0.83, 0.026, D * 0.83, 4, 0.012), topGrilleMat);
+    topGrilleMesh.position.y = H * 0.5 - 0.002;
+    speakerGroup.add(topGrilleMesh);
+
+    // 5C. Front Seamless Borderless AMOLED Display (+Z face)
+    const frontGlassGeo = new THREE.PlaneGeometry(W * 0.915, H * 0.96);
+    const frontGlassMat = new THREE.MeshPhysicalMaterial({
+      map: screenTexture,
+      emissiveMap: screenTexture,
+      emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0.92,
+      roughness: 0.08,
+      metalness: 0.1,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05,
+      transparent: true,
+      opacity: 1.0
+    });
+    const frontScreenMesh = new THREE.Mesh(frontGlassGeo, frontGlassMat);
+    frontScreenMesh.position.z = D * 0.5 + 0.0015;
+    speakerGroup.add(frontScreenMesh);
+
+    // 5D. X-RAY INTERNAL ACOUSTIC & ELECTRONICS ARCHITECTURE
+    const internalGroup = new THREE.Group();
+    internalGroup.visible = false;
+    speakerGroup.add(internalGroup);
+
+    const internalXrayLight = new THREE.PointLight(0xeef5ff, 0.0, 5.5);
+    internalXrayLight.position.set(0.25, 0.35, 0.55);
+    internalGroup.add(internalXrayLight);
+
+    const internalBottomLight = new THREE.PointLight(0xffe6c7, 0.0, 4.0);
+    internalBottomLight.position.set(-0.2, -0.75, -0.25);
+    internalGroup.add(internalBottomLight);
+
+    const basketMat = new THREE.MeshStandardMaterial({ color: 0x3b404a, metalness: 0.85, roughness: 0.28 });
+    const magnetMat = new THREE.MeshStandardMaterial({ color: 0xbac2cf, metalness: 0.92, roughness: 0.22 });
+    const copperCoilMat = new THREE.MeshStandardMaterial({ color: 0xd97b3b, metalness: 0.9, roughness: 0.24 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xe2b857, metalness: 0.92, roughness: 0.22 });
+    const surroundMat = new THREE.MeshStandardMaterial({ color: 0x17181c, roughness: 0.82, metalness: 0.08 });
+    const wooferConeMat = new THREE.MeshStandardMaterial({ color: 0x262930, metalness: 0.55, roughness: 0.34, side: THREE.DoubleSide });
+    const stereoConeMat = new THREE.MeshStandardMaterial({ color: 0x383d47, metalness: 0.65, roughness: 0.3, side: THREE.DoubleSide });
+    const trebleDomeMat = new THREE.MeshStandardMaterial({ color: 0xe6c88c, metalness: 0.88, roughness: 0.18 });
+    const chipMat = new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.42, metalness: 0.25 });
+    const chamberWallMat = new THREE.MeshStandardMaterial({ color: 0x22262e, metalness: 0.45, roughness: 0.55, transparent: true, opacity: 0.55 });
+
+    // Helper: Rounded-Rectangle Pill Shape Generator for Racetrack Woofer
+    function createPillShape(width, height, radius) {
+      const s = new THREE.Shape();
+      const x = -width / 2;
+      const y = -height / 2;
+      const r = Math.min(radius, width / 2, height / 2);
+      s.moveTo(x + r, y);
+      s.lineTo(x + width - r, y);
+      s.quadraticCurveTo(x + width, y, x + width, y + r);
+      s.lineTo(x + width, y + height - r);
+      s.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+      s.lineTo(x + r, y + height);
+      s.quadraticCurveTo(x, y + height, x, y + height - r);
+      s.lineTo(x, y + r);
+      s.quadraticCurveTo(x, y, x + r, y);
+      return s;
+    }
+
+    // Helper A: Pill-Shaped (Racetrack) Rectangular Bass Woofer
+    function buildPillWoofer({ width = 0.66, depth = 0.30, height = 0.26 }) {
+      const woofer = new THREE.Group();
+
+      // 1. Precision Outer Die-Cast Pill Flange Frame (with inner cutout)
+      const outerShape = createPillShape(width, depth, depth * 0.48);
+      const innerHole = createPillShape(width - 0.06, depth - 0.06, (depth - 0.06) * 0.46);
+      outerShape.holes.push(innerHole);
+
+      const frameGeo = new THREE.ExtrudeGeometry(outerShape, {
+        depth: 0.036,
+        bevelEnabled: true,
+        bevelThickness: 0.008,
+        bevelSize: 0.007,
+        bevelSegments: 3
+      });
+      frameGeo.rotateX(Math.PI / 2);
+      const frameMesh = new THREE.Mesh(frameGeo, basketMat);
+      frameMesh.position.y = 0.018;
+      woofer.add(frameMesh);
+
+      // 2. Rubber Roll Surround (Pill-shaped ring)
+      const surOuter = createPillShape(width - 0.055, depth - 0.055, (depth - 0.055) * 0.46);
+      const surHole = createPillShape(width - 0.135, depth - 0.135, (depth - 0.135) * 0.44);
+      surOuter.holes.push(surHole);
+      const surGeo = new THREE.ExtrudeGeometry(surOuter, {
+        depth: 0.024,
+        bevelEnabled: true,
+        bevelThickness: 0.012,
+        bevelSize: 0.010,
+        bevelSegments: 4
+      });
+      surGeo.rotateX(Math.PI / 2);
+      const surroundMesh = new THREE.Mesh(surGeo, surroundMat);
+      surroundMesh.position.y = 0.014;
+      woofer.add(surroundMesh);
+
+      // 3. Sealed Acoustic Basket Housing Underneath
+      const bodyShape = createPillShape(width - 0.09, depth - 0.08, (depth - 0.08) * 0.45);
+      const bodyGeo = new THREE.ExtrudeGeometry(bodyShape, {
+        depth: height * 0.48,
+        bevelEnabled: true,
+        bevelThickness: 0.01,
+        bevelSize: 0.008,
+        bevelSegments: 2
+      });
+      bodyGeo.rotateX(Math.PI / 2);
+      const bodyMesh = new THREE.Mesh(bodyGeo, basketMat);
+      bodyMesh.position.y = -0.022;
+      woofer.add(bodyMesh);
+
+      // 4. Dual Neodymium Magnet & Copper Voice Coil Motor Assembly
+      [-0.14, 0.14].forEach((mx) => {
+        const coil = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.075, 24), copperCoilMat);
+        coil.position.set(mx, -height * 0.62, 0);
+        const magnet = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.094, 0.085, 28), magnetMat);
+        magnet.position.set(mx, -height * 0.86, 0);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 0.022, 24), basketMat);
+        cap.position.set(mx, -height * 1.03, 0);
+        woofer.add(coil, magnet, cap);
+      });
+
+      // 5. Moving Pill-Shaped Woofer Diaphragm (Pumps Vertically on Bass)
+      const movingPart = new THREE.Group();
+      const coneShape = createPillShape(width - 0.13, depth - 0.13, (depth - 0.13) * 0.44);
+      const coneGeo = new THREE.ExtrudeGeometry(coneShape, {
+        depth: 0.022,
+        bevelEnabled: true,
+        bevelThickness: 0.012,
+        bevelSize: 0.012,
+        bevelSegments: 4
+      });
+      coneGeo.rotateX(Math.PI / 2);
+      const diaphragm = new THREE.Mesh(coneGeo, wooferConeMat);
+      diaphragm.position.y = 0.004;
+      movingPart.add(diaphragm);
+
+      // Center Pill Dust-Cap Ridge Accent
+      const ribShape = createPillShape(width - 0.28, depth - 0.21, (depth - 0.21) * 0.45);
+      const ribGeo = new THREE.ExtrudeGeometry(ribShape, {
+        depth: 0.01,
+        bevelEnabled: true,
+        bevelThickness: 0.006,
+        bevelSize: 0.006,
+        bevelSegments: 3
+      });
+      ribGeo.rotateX(Math.PI / 2);
+      const ribMesh = new THREE.Mesh(ribGeo, copperCoilMat);
+      ribMesh.position.y = 0.016;
+      movingPart.add(ribMesh);
+
+      woofer.add(movingPart);
+      return { driver: woofer, movingPart };
+    }
+
+    // Helper B: Clean Level Stereo Full-Range Driver (Straight, Precision Die-Cast Cup)
+    function buildStereoDriver({ outerR = 0.145, depth = 0.22 }) {
+      const driver = new THREE.Group();
+
+      // Machined Outer Mounting Flange
+      const flange = new THREE.Mesh(new THREE.CylinderGeometry(outerR, outerR, 0.024, 36), basketMat);
+      driver.add(flange);
+
+      // Rubber Roll Surround
+      const surround = new THREE.Mesh(new THREE.TorusGeometry(outerR * 0.80, outerR * 0.11, 16, 36), surroundMat);
+      surround.rotation.x = Math.PI / 2;
+      surround.position.y = 0.008;
+      driver.add(surround);
+
+      // Clean Tapered Acoustic Basket Housing
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(outerR * 0.90, outerR * 0.56, depth * 0.52, 32), basketMat);
+      cup.position.y = -depth * 0.28;
+      driver.add(cup);
+
+      // Copper Voice Coil Band & Neodymium Magnet
+      const coil = new THREE.Mesh(new THREE.CylinderGeometry(outerR * 0.48, outerR * 0.48, depth * 0.22, 28), copperCoilMat);
+      coil.position.y = -depth * 0.62;
+      driver.add(coil);
+
+      const magnet = new THREE.Mesh(new THREE.CylinderGeometry(outerR * 0.60, outerR * 0.56, depth * 0.32, 32), magnetMat);
+      magnet.position.y = -depth * 0.85;
+      driver.add(magnet);
+
+      // Moving Cone & Dust Cap
+      const movingPart = new THREE.Group();
+      const cone = new THREE.Mesh(new THREE.CylinderGeometry(outerR * 0.76, outerR * 0.30, 0.048, 32), stereoConeMat);
+      cone.position.y = -0.012;
+      movingPart.add(cone);
+
+      const dustCap = new THREE.Mesh(
+        new THREE.SphereGeometry(outerR * 0.31, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.5),
+        copperCoilMat
+      );
+      dustCap.position.y = -0.032;
+      movingPart.add(dustCap);
+
+      driver.add(movingPart);
+      return { driver, movingPart };
+    }
+
+    // Helper C: Audiophile Down-Firing Clarity / Treble Waveguide Tweeter (Clean & Compact)
+    function buildClarityTweeter({ outerR = 0.22 }) {
+      const tweeter = new THREE.Group();
+
+      // Precision CNC Circular Waveguide Faceplate (Mounted cleanly above bottom grille)
+      const faceplate = new THREE.Mesh(new THREE.CylinderGeometry(outerR, outerR * 0.96, 0.028, 40), basketMat);
+      tweeter.add(faceplate);
+
+      // Inner Stepped Acoustic Waveguide Throat Ring
+      const throat = new THREE.Mesh(new THREE.TorusGeometry(outerR * 0.68, 0.018, 16, 40), surroundMat);
+      throat.rotation.x = Math.PI / 2;
+      throat.position.y = 0.012;
+      tweeter.add(throat);
+
+      // Gold Phase Ring Accent
+      const goldTrim = new THREE.Mesh(new THREE.TorusGeometry(outerR * 0.85, 0.007, 12, 40), goldMat);
+      goldTrim.rotation.x = Math.PI / 2;
+      goldTrim.position.y = 0.014;
+      tweeter.add(goldTrim);
+
+      // Compact Solid Neodymium Motor Cup Directly Attached Behind Faceplate
+      const motorCup = new THREE.Mesh(new THREE.CylinderGeometry(outerR * 0.58, outerR * 0.52, 0.095, 36), magnetMat);
+      motorCup.position.y = -0.062;
+      tweeter.add(motorCup);
+
+      const coilBand = new THREE.Mesh(new THREE.CylinderGeometry(outerR * 0.59, outerR * 0.59, 0.022, 36), copperCoilMat);
+      coilBand.position.y = -0.032;
+      tweeter.add(coilBand);
+
+      const backCap = new THREE.Mesh(new THREE.CylinderGeometry(outerR * 0.44, outerR * 0.44, 0.028, 32), basketMat);
+      backCap.position.y = -0.118;
+      tweeter.add(backCap);
+
+      // Moving Shallow Titanium/Silk Clarity Dome Nestled Flush Inside Waveguide
+      const movingPart = new THREE.Group();
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(outerR * 0.54, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.38),
+        trebleDomeMat
+      );
+      dome.scale.set(1, 0.55, 1);
+      dome.position.y = -0.012;
+      movingPart.add(dome);
+
+      tweeter.add(movingPart);
+      return { driver: tweeter, movingPart };
+    }
+
+    // 1. TOP CHAMBER: Level Internal Acoustic Baffle + Pill Woofer + Straight Stereo Pair
+    const topBafflePlate = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.018, 0.84), chamberWallMat);
+    topBafflePlate.position.y = 1.075;
+    internalGroup.add(topBafflePlate);
+
+    const topWoofer = buildPillWoofer({ width: 0.66, depth: 0.30, height: 0.26 });
+    topWoofer.driver.position.set(0, 1.08, -0.17);
+    internalGroup.add(topWoofer.driver);
+
+    const topStereoLeft = buildStereoDriver({ outerR: 0.145, depth: 0.22 });
+    topStereoLeft.driver.position.set(-0.20, 1.08, 0.22);
+    internalGroup.add(topStereoLeft.driver);
+
+    const topStereoRight = buildStereoDriver({ outerR: 0.145, depth: 0.22 });
+    topStereoRight.driver.position.set(0.20, 1.08, 0.22);
+    internalGroup.add(topStereoRight.driver);
+
+    const topDivider = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.022, 0.84), chamberWallMat);
+    topDivider.position.y = 0.62;
+    internalGroup.add(topDivider);
+
+    // 2. MIDDLE ELECTRONICS BAY: AMOLED Display Backplate + Motherboard PCB + Battery
+    const displayBackplate = new THREE.Mesh(new RoundedBoxGeometry(0.74, 1.18, 0.028, 3, 0.01), basketMat);
+    displayBackplate.position.set(0, 0.04, 0.38);
+    internalGroup.add(displayBackplate);
+
+    const flexRibbonMat = new THREE.MeshStandardMaterial({ color: 0xd98a2b, metalness: 0.65, roughness: 0.32 });
+    const displayRibbon = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.012, 0.28), flexRibbonMat);
+    displayRibbon.position.set(0, 0.22, 0.24);
+    internalGroup.add(displayRibbon);
+
+    const pcbTex = createPcbTexture();
+    const pcbMat = new THREE.MeshStandardMaterial({ map: pcbTex, roughness: 0.45, metalness: 0.28 });
+    const motherboard = new THREE.Mesh(new THREE.BoxGeometry(0.70, 1.08, 0.028), pcbMat);
+    motherboard.position.set(0, -0.02, 0.08);
+    internalGroup.add(motherboard);
+
+    const mainSoc = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.20, 0.036), chipMat);
+    mainSoc.position.set(-0.08, 0.16, 0.11);
+    internalGroup.add(mainSoc);
+
+    for (let f = -2; f <= 2; f++) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.014, 0.035), magnetMat);
+      fin.position.set(-0.08, 0.16 + f * 0.036, 0.135);
+      internalGroup.add(fin);
+    }
+
+    const ampChip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.028), chipMat);
+    ampChip.position.set(0.18, -0.08, 0.105);
+    internalGroup.add(ampChip);
+
+    // Gold-Capped Audiophile Filter Capacitors
+    [
+      [-0.24, -0.14],
+      [-0.14, -0.14],
+      [-0.24, -0.28],
+      [-0.14, -0.28],
+      [0.14, 0.24],
+      [0.24, 0.24]
+    ].forEach(([cx, cy]) => {
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.082, 20), basketMat);
+      cap.rotation.x = Math.PI / 2;
+      cap.position.set(cx, cy, 0.13);
+      const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.008, 20), goldMat);
+      capTop.rotation.x = Math.PI / 2;
+      capTop.position.set(cx, cy, 0.172);
+      internalGroup.add(cap, capTop);
+    });
+
+    // Copper Toroidal Audio Inductors
+    [-0.08, 0.06].forEach((ix) => {
+      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.017, 12, 24), copperCoilMat);
+      coil.position.set(ix, -0.34, 0.115);
+      internalGroup.add(coil);
+    });
+
+    // High-Density Li-Ion Battery Pack Mounted Behind Motherboard
+    const batteryMat = new THREE.MeshStandardMaterial({ color: 0x1c1f26, roughness: 0.48, metalness: 0.32 });
+    const batteryPack = new THREE.Mesh(new RoundedBoxGeometry(0.58, 0.94, 0.24, 4, 0.025), batteryMat);
+    batteryPack.position.set(0, -0.02, -0.18);
+    internalGroup.add(batteryPack);
+
+    const batteryWrap = new THREE.Mesh(new THREE.BoxGeometry(0.59, 0.075, 0.25), goldMat);
+    batteryWrap.position.set(0, 0.26, -0.18);
+    internalGroup.add(batteryWrap);
+
+    // Internal Copper Acoustic Wiring (Motherboard -> Top Drivers & Bottom Tweeter)
+    [
+      [0.0, 0.68, -0.10, 0.42],
+      [-0.20, 0.68, 0.18, 0.42],
+      [0.20, 0.68, 0.18, 0.42],
+      [0.0, -0.78, 0.06, 0.46]
+    ].forEach(([wx, wy, wz, wh]) => {
+      const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, wh, 10), copperCoilMat);
+      wire.position.set(wx, wy, wz);
+      internalGroup.add(wire);
+    });
+
+    // 3. BOTTOM CLARITY / TREBLE DRIVER BAY (Sleek Audiophile Waveguide Tweeter)
+    const bottomDivider = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.022, 0.84), chamberWallMat);
+    bottomDivider.position.y = -0.62;
+    internalGroup.add(bottomDivider);
+
+    const bottomTrebleDriver = buildClarityTweeter({ outerR: 0.22 });
+    bottomTrebleDriver.driver.rotation.x = Math.PI;
+    bottomTrebleDriver.driver.position.set(0, -1.105, 0.04);
+    internalGroup.add(bottomTrebleDriver.driver);
+
+    // 4. REAL 3D INTERNAL REAR I/O PORT HOUSINGS & DAUGHTERBOARD (Visible in X-Ray)
+    const rearInternalGroup = new THREE.Group();
+    rearInternalGroup.position.set(0, -H * 0.5 + 0.26, -D * 0.5);
+    rearInternalGroup.rotation.y = Math.PI;
+    internalGroup.add(rearInternalGroup);
+
+    const ioMetalShieldMat = new THREE.MeshStandardMaterial({ color: 0xadb5c4, metalness: 0.92, roughness: 0.24 });
+    const ioBoardMat = new THREE.MeshStandardMaterial({ color: 0x0f241e, roughness: 0.5, metalness: 0.25 });
+
+    // Horizontal I/O Daughterboard PCB directly behind rear ports
+    const ioDaughterboard = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.022, 0.16), ioBoardMat);
+    ioDaughterboard.position.set(0, -0.042, -0.088);
+    rearInternalGroup.add(ioDaughterboard);
+
+    // 3D Internal USB-C Shielded Housing (x = -0.22)
+    const intUsbcBody = new THREE.Mesh(new RoundedBoxGeometry(0.098, 0.046, 0.115, 3, 0.012), ioMetalShieldMat);
+    intUsbcBody.position.set(-0.22, 0, -0.062);
+    const intUsbcPins = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.012, 0.032), goldMat);
+    intUsbcPins.position.set(-0.22, -0.026, -0.118);
+    rearInternalGroup.add(intUsbcBody, intUsbcPins);
+
+    // 3D Internal Dual USB-A Deep Metal Cages (x = -0.075, +0.075)
+    [-0.075, 0.075].forEach((px) => {
+      const intUsbaCage = new THREE.Mesh(new THREE.BoxGeometry(0.128, 0.062, 0.148), ioMetalShieldMat);
+      intUsbaCage.position.set(px, 0, -0.078);
+      const intUsbaSolder = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.014, 0.024), goldMat);
+      intUsbaSolder.position.set(px, -0.032, -0.145);
+      rearInternalGroup.add(intUsbaCage, intUsbaSolder);
+    });
+
+    // 3D Internal 3.5mm AUX Jack Cylindrical Barrel + Switch Block (x = +0.22)
+    const intAuxBlock = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.056, 0.135), chipMat);
+    intAuxBlock.position.set(0.22, 0, -0.072);
+    const intAuxSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.145, 20), goldMat);
+    intAuxSleeve.rotation.x = Math.PI / 2;
+    intAuxSleeve.position.set(0.22, 0, -0.076);
+    rearInternalGroup.add(intAuxBlock, intAuxSleeve);
+
+    // Copper FPC Data & Power Flex Ribbon linking Rear I/O Daughterboard to Main Motherboard
+    const ioFlexVertical = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, 0.01), flexRibbonMat);
+    ioFlexVertical.position.set(0, 0.14, -0.155);
+    const ioFlexBridge = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.01, 0.44), flexRibbonMat);
+    ioFlexBridge.position.set(0, 0.31, -0.37);
+    rearInternalGroup.add(ioFlexVertical, ioFlexBridge);
+
+    // 5E. Rear Recessed I/O Port Bay & Laser-Etched Certifications (-Z face)
+    const rearGroup = new THREE.Group();
+    rearGroup.position.set(0, -H * 0.5 + 0.26, -D * 0.5);
+    rearGroup.rotation.y = Math.PI;
+    speakerGroup.add(rearGroup);
+
+    const portPlate = new THREE.Mesh(new RoundedBoxGeometry(0.68, 0.18, 0.02, 4, 0.025), darkAnodizedMat);
+    portPlate.position.z = 0.002;
+    rearGroup.add(portPlate);
+
+    const portCavityMat = new THREE.MeshStandardMaterial({ color: 0x060709, roughness: 0.85 });
+    const portChromeMat = new THREE.MeshStandardMaterial({ color: 0xaeb4bf, metalness: 0.9, roughness: 0.22, envMapIntensity: 1.4 });
+
+    // USB-C Charging Port (Left)
+    const usbcOuter = new THREE.Mesh(new RoundedBoxGeometry(0.088, 0.038, 0.022, 3, 0.016), portChromeMat);
+    usbcOuter.position.set(-0.22, 0, 0.006);
+    const usbcInner = new THREE.Mesh(new RoundedBoxGeometry(0.074, 0.026, 0.024, 3, 0.01), portCavityMat);
+    usbcInner.position.set(-0.22, 0, 0.007);
+    const usbcTongue = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.007, 0.024), portChromeMat);
+    usbcTongue.position.set(-0.22, 0, 0.008);
+    rearGroup.add(usbcOuter, usbcInner, usbcTongue);
+
+    // Dual USB-A Pendrive Ports (Center)
+    [-0.075, 0.075].forEach((px) => {
+      const usbaRim = new THREE.Mesh(new THREE.BoxGeometry(0.118, 0.054, 0.022), portChromeMat);
+      usbaRim.position.set(px, 0, 0.006);
+      const usbaHole = new THREE.Mesh(new THREE.BoxGeometry(0.104, 0.042, 0.024), portCavityMat);
+      usbaHole.position.set(px, 0, 0.007);
+      const usbaTab = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.012, 0.024), portChromeMat);
+      usbaTab.position.set(px, 0.008, 0.008);
+      rearGroup.add(usbaRim, usbaHole, usbaTab);
+    });
+
+    // 3.5mm AUX Jack (Right)
+    const auxRing = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.022, 24), portChromeMat);
+    auxRing.rotation.x = Math.PI / 2;
+    auxRing.position.set(0.22, 0, 0.006);
+    const auxHole = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.025, 24), portCavityMat);
+    auxHole.rotation.x = Math.PI / 2;
+    auxHole.position.set(0.22, 0, 0.007);
+    rearGroup.add(auxRing, auxHole);
+
+    // Laser-Etched CE / FC / ISI Marks
+    const regTex = createRegulatoryTexture();
+    const regMat = new THREE.MeshBasicMaterial({ map: regTex, transparent: true, opacity: 0.88, depthWrite: false });
+    const regPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.14), regMat);
+    regPlane.position.set(0, -0.15, 0.003);
+    rearGroup.add(regPlane);
+
+    // 5F. Bottom Down-Firing Grille + Elevated Dark Anodized X-Cross Batten Base
+    const bottomGroup = new THREE.Group();
+    bottomGroup.position.y = -H * 0.5;
+    speakerGroup.add(bottomGroup);
+
+    const bottomGrilleTex = createGrilleTexture('bottom-circle');
+    const bottomGrilleMat = new THREE.MeshStandardMaterial({
+      map: bottomGrilleTex,
+      bumpMap: bottomGrilleTex,
+      bumpScale: 0.015,
+      metalness: 0.60,
+      roughness: 0.44,
+      envMapIntensity: 0.95,
+      transparent: true,
+      opacity: 1.0
+    });
+    const wooferDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.40, 0.016, 48), bottomGrilleMat);
+    wooferDisc.position.y = -0.004;
+    bottomGroup.add(wooferDisc);
+
+    const railLen = W * 0.88;
+    const railW = 0.068;
+    const railH = 0.054;
+    const railOffset = (railLen - railW) * 0.5;
+
+    [
+      { x: 0, z: railOffset, rotY: 0 },
+      { x: 0, z: -railOffset, rotY: 0 },
+      { x: railOffset, z: 0, rotY: Math.PI / 2 },
+      { x: -railOffset, z: 0, rotY: Math.PI / 2 }
+    ].forEach((rp) => {
+      const rail = new THREE.Mesh(new RoundedBoxGeometry(railLen, railH, railW, 3, 0.016), darkAnodizedMat);
+      rail.position.set(rp.x, -railH * 0.45, rp.z);
+      rail.rotation.y = rp.rotY;
+      rail.castShadow = true;
+      bottomGroup.add(rail);
+    });
+
+    const diagLen = Math.sqrt(2) * (railLen - 0.04);
+    [Math.PI / 4, -Math.PI / 4].forEach((angle) => {
+      const batten = new THREE.Mesh(new RoundedBoxGeometry(diagLen, 0.06, 0.072, 3, 0.016), darkAnodizedMat);
+      batten.position.set(0, -0.032, 0);
+      batten.rotation.y = angle;
+      batten.castShadow = true;
+      bottomGroup.add(batten);
+    });
+
+    const centerHub = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.064, 32), darkAnodizedMat);
+    centerHub.position.y = -0.033;
+    bottomGroup.add(centerHub);
+
+    const siliconeMat = new THREE.MeshStandardMaterial({ color: 0x111216, roughness: 0.9 });
+    const footCoord = railOffset - 0.01;
+    [
+      [footCoord, footCoord],
+      [-footCoord, footCoord],
+      [footCoord, -footCoord],
+      [-footCoord, -footCoord]
+    ].forEach(([fx, fz]) => {
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.048, 0.015, 24), siliconeMat);
+      pad.position.set(fx, -0.058, fz);
+      bottomGroup.add(pad);
+    });
+
+    renderAmoledScreen();
+
+    // =========================================================================
+    // 6. RESPONSIVE ORBIT CONTROLS & UNOBSTRUCTED CAMERA FRAMING
+    // =========================================================================
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 2.2;
+    controls.maxDistance = 10.5;
+    controls.target.set(0, -0.06, 0);
+
+    // Base Camera Presets (Automatically scaled on narrow/short screens so HUD never covers speaker)
+    const basePresets = {
+      hero:   { pos: new THREE.Vector3(-2.75, 1.55, 4.55),  target: new THREE.Vector3(0, -0.06, 0) },
+      front:  { pos: new THREE.Vector3(0.0, 0.08, 4.85),    target: new THREE.Vector3(0, -0.05, 0) },
+      top:    { pos: new THREE.Vector3(0.0, 4.15, 1.55),    target: new THREE.Vector3(0, 0.45, 0) },
+      rear:   { pos: new THREE.Vector3(1.10, -0.25, -4.35), target: new THREE.Vector3(0, -0.45, 0) },
+      bottom: { pos: new THREE.Vector3(1.45, -2.75, 2.85),  target: new THREE.Vector3(0, -0.60, 0) }
+    };
+
+    let isTransitioning = false;
+    const targetCamPos = new THREE.Vector3();
+    const targetLookAt = new THREE.Vector3();
+
+    function getResponsiveDistanceScale() {
+      const { w, h } = getViewportSize();
+      const aspect = w / Math.max(1, h);
+      // Pull camera back gently on portrait mobile or very short viewports so top & bottom bars never hide the model
+      let scale = 1.05;
+      if (aspect < 0.72) scale = 1.38;
+      else if (aspect < 1.0) scale = 1.22;
+      else if (h < 680) scale = 1.24;
+      return scale;
+    }
+
+    function snapToView(viewKey, immediate = false) {
+      const preset = basePresets[viewKey];
+      if (!preset) return;
+      state.currentView = viewKey;
+
+      const distScale = getResponsiveDistanceScale();
+      const offset = preset.pos.clone().sub(preset.target).multiplyScalar(distScale);
+      targetLookAt.copy(preset.target);
+      targetCamPos.copy(preset.target).add(offset);
+
+      if (immediate) {
+        camera.position.copy(targetCamPos);
+        controls.target.copy(targetLookAt);
+        isTransitioning = false;
+      } else {
+        isTransitioning = true;
+      }
+
+      document.querySelectorAll('.cam-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.view === viewKey);
+      });
+    }
+
+    controls.addEventListener('start', () => {
+      isTransitioning = false;
+    });
+
+    // =========================================================================
+    // 7. DIRECT 3D RAYCASTING ON THE FRONT AMOLED TOUCHSCREEN
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      downPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      const moveDist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+      if (moveDist > 6 || state.xrayMode) return;
+
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const intersects = raycaster.intersectObject(frontScreenMesh, false);
+
+      if (intersects.length > 0 && intersects[0].uv) {
+        const uv = intersects[0].uv;
+        const cx = uv.x;
+        const cy = 1 - uv.y;
+
+        for (const btn of screenButtons) {
+          const dx = (cx - btn.x) * (768 / 1800);
+          const dy = cy - btn.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist <= btn.r * (768 / 1800) * 1.45) {
+            handleScreenAction(btn.id);
+            return;
+          }
+        }
+
+        if (Math.abs(cy - 0.595) < 0.036 && cx >= 0.12 && cx <= 0.88) {
+          const pct = Math.min(1, Math.max(0, (cx - 0.14) / 0.72));
+          const track = tracks[state.trackIndex];
+          track.elapsed = Math.floor(pct * track.duration);
+          const activeEl = getActiveHtmlAudio();
+          if (state.usingRealAudio && activeEl && isFinite(activeEl.duration)) {
+            activeEl.currentTime = pct * activeEl.duration;
+          }
+          renderAmoledScreen();
+        }
+      }
+    });
+
+    function handleScreenAction(action) {
+      if (action === 'play') {
+        state.isPlaying = !state.isPlaying;
+        const activeEl = getActiveHtmlAudio();
+        if (state.soundEnabled) {
+          if (state.isPlaying) {
+            loadTrackAudioSource(tracks[state.trackIndex], true);
+          } else {
+            activeEl?.pause();
+            startFallbackSynth(false);
+          }
+        }
+      } else if (action === 'next') {
+        state.trackIndex = (state.trackIndex + 1) % tracks.length;
+        tracks[state.trackIndex].elapsed = 0;
+        state.isPlaying = true;
+        if (state.soundEnabled) loadTrackAudioSource(tracks[state.trackIndex], true);
+      } else if (action === 'prev') {
+        state.trackIndex = (state.trackIndex - 1 + tracks.length) % tracks.length;
+        tracks[state.trackIndex].elapsed = 0;
+        state.isPlaying = true;
+        if (state.soundEnabled) loadTrackAudioSource(tracks[state.trackIndex], true);
+      } else if (action === 'shuffle') {
+        state.shuffle = !state.shuffle;
+      } else if (action === 'repeat') {
+        state.repeat = !state.repeat;
+      }
+      syncHudAndScreen();
+    }
+
+    function syncHudAndScreen() {
+      const track = tracks[state.trackIndex];
+      document.getElementById('hud-track-title').textContent = track.title;
+      document.getElementById('hud-track-artist').textContent = track.artist;
+
+      const playIcon = document.getElementById('hud-play-icon');
+      if (playIcon) {
+        playIcon.innerHTML = state.isPlaying
+          ? `<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>`
+          : `<path d="M8 5v14l11-7z"/>`;
+      }
+
+      applyAccentTheme(track);
+      renderAmoledScreen();
+    }
+
+    // =========================================================================
+    // 8. UI CONTROLS: X-RAY MODE, EXPOSURE SLIDER & ORBIT TOGGLE
+    // =========================================================================
+    document.querySelectorAll('.cam-btn').forEach((btn) => {
+      btn.addEventListener('click', () => snapToView(btn.dataset.view));
+    });
+
+    document.getElementById('hud-play').addEventListener('click', () => handleScreenAction('play'));
+    document.getElementById('hud-next').addEventListener('click', () => handleScreenAction('next'));
+    document.getElementById('hud-prev').addEventListener('click', () => handleScreenAction('prev'));
+    document.getElementById('hud-sound').addEventListener('click', () => setSoundEnabled(!state.soundEnabled));
+
+    // X-Ray Internal Architecture Toggle
+    function toggleXrayMode() {
+      state.xrayMode = !state.xrayMode;
+      document.getElementById('btn-xray')?.classList.toggle('active', state.xrayMode);
+      document.getElementById('btn-xray-mob')?.classList.toggle('active', state.xrayMode);
+      showToast(state.xrayMode ? 'X-Ray View: Top Stereo + Woofer • PCB • Bottom Treble' : 'Solid Obsidian Chassis');
+    }
+    document.getElementById('btn-xray').addEventListener('click', toggleXrayMode);
+    document.getElementById('btn-xray-mob').addEventListener('click', toggleXrayMode);
+
+    // Exposure / Brightness Slider
+    const exposureSlider = document.getElementById('exposure-slider');
+    const exposureVal = document.getElementById('exposure-val');
+    exposureSlider.addEventListener('input', (e) => {
+      state.exposure = parseFloat(e.target.value);
+      renderer.toneMappingExposure = state.exposure;
+      exposureVal.textContent = state.exposure.toFixed(2);
+    });
+
+    // Auto-Rotate Toggle
+    function toggleAutoRotate() {
+      state.autoRotate = !state.autoRotate;
+      controls.autoRotate = state.autoRotate;
+      controls.autoRotateSpeed = 1.5;
+      document.getElementById('btn-autorotate')?.classList.toggle('active', state.autoRotate);
+      document.getElementById('btn-autorotate-mob')?.classList.toggle('active', state.autoRotate);
+    }
+    document.getElementById('btn-autorotate').addEventListener('click', toggleAutoRotate);
+    document.getElementById('btn-autorotate-mob').addEventListener('click', toggleAutoRotate);
+
+    // Interactive Mock Storefront / Buy Now Modal Logic
+    const buyModal = document.getElementById('buy-modal');
+    const modalStepConfig = document.getElementById('modal-step-config');
+    const modalStepDone = document.getElementById('modal-step-done');
+    const qtyValEl = document.getElementById('qty-val');
+    const modalTotalEl = document.getElementById('modal-total');
+
+    let orderEdition = 'Standard Obsidian';
+    let orderUnitPrice = 24999;
+    let orderQty = 1;
+
+    function formatINR(num) {
+      return '₹' + num.toLocaleString('en-IN');
+    }
+
+    function updateOrderTotal() {
+      if (qtyValEl) qtyValEl.textContent = String(orderQty);
+      if (modalTotalEl) modalTotalEl.textContent = formatINR(orderUnitPrice * orderQty);
+    }
+
+    function openBuyModal() {
+      modalStepConfig.classList.remove('hidden');
+      modalStepDone.classList.add('hidden');
+      updateOrderTotal();
+      buyModal.classList.remove('modal-hidden');
+    }
+
+    function closeBuyModal() {
+      buyModal.classList.add('modal-hidden');
+    }
+
+    ['btn-buy-top', 'btn-buy-mob', 'btn-buy-card'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('click', openBuyModal);
+    });
+    document.getElementById('close-buy-modal')?.addEventListener('click', closeBuyModal);
+    document.getElementById('done-close-modal')?.addEventListener('click', closeBuyModal);
+    buyModal?.addEventListener('click', (e) => {
+      if (e.target === buyModal) closeBuyModal();
+    });
+
+    document.querySelectorAll('.edition-opt').forEach((opt) => {
+      opt.addEventListener('click', () => {
+        orderUnitPrice = parseInt(opt.dataset.price, 10) || 24999;
+        orderEdition = opt.dataset.edition === 'founders' ? "Founder's Edition" : 'Standard Obsidian';
+        document.querySelectorAll('.edition-opt').forEach((o) => {
+          const active = o === opt;
+          o.classList.toggle('border-white/40', active);
+          o.classList.toggle('bg-white/10', active);
+          o.classList.toggle('border-white/10', !active);
+          o.classList.toggle('bg-white/5', !active);
+        });
+        updateOrderTotal();
+      });
+    });
+
+    document.getElementById('qty-minus')?.addEventListener('click', () => {
+      if (orderQty > 1) { orderQty -= 1; updateOrderTotal(); }
+    });
+    document.getElementById('qty-plus')?.addEventListener('click', () => {
+      if (orderQty < 5) { orderQty += 1; updateOrderTotal(); }
+    });
+
+    document.getElementById('confirm-fake-order')?.addEventListener('click', () => {
+      const refNum = Math.floor(1000 + Math.random() * 9000);
+      document.getElementById('order-ref-id').textContent = `#MB-${refNum}`;
+      document.getElementById('order-summary-text').textContent =
+        `${orderQty}× MONOBRICK S1 (${orderEdition}) — ${formatINR(orderUnitPrice * orderQty)} reserved in our demo showcase.`;
+      modalStepConfig.classList.add('hidden');
+      modalStepDone.classList.remove('hidden');
+    });
+
+    function handleViewportResize() {
+      const { w, h } = getViewportSize();
+      camera.aspect = w / Math.max(1, h);
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+
+    window.addEventListener('resize', handleViewportResize);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', handleViewportResize);
+    }
+
+    // =========================================================================
+    // 9. ANIMATION LOOP (WITH SMOOTH X-RAY TRANSITION & BEAT-REACTIVE DRIVERS)
+    // =========================================================================
+    const clock = new THREE.Clock();
+    let elapsedAccumulator = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+
+      if (isTransitioning) {
+        camera.position.lerp(targetCamPos, 0.08);
+        controls.target.lerp(targetLookAt, 0.08);
+        if (camera.position.distanceTo(targetCamPos) < 0.015) {
+          isTransitioning = false;
+        }
+      }
+
+      // Smooth X-Ray Cutaway Interpolation
+      const xrayTarget = state.xrayMode ? 1.0 : 0.0;
+      state.xrayProgress += (xrayTarget - state.xrayProgress) * Math.min(1, delta * 7.5);
+      const xp = state.xrayProgress;
+
+      if (xp > 0.005) {
+        internalGroup.visible = true;
+        pvdObsidianMat.opacity = 1.0 - xp * 0.86;
+        pvdObsidianMat.depthWrite = xp < 0.15;
+        topGrilleMat.opacity = 1.0 - xp * 0.78;
+        bottomGrilleMat.opacity = 1.0 - xp * 0.76;
+        darkAnodizedMat.opacity = 1.0 - xp * 0.62;
+        frontGlassMat.opacity = 1.0 - xp * 0.72;
+        frontGlassMat.emissiveIntensity = 0.92 - xp * 0.52;
+        xrayEdgesMat.opacity = xp * 0.38;
+        internalXrayLight.intensity = xp * 2.6;
+        internalBottomLight.intensity = xp * 1.9;
+      } else {
+        internalGroup.visible = false;
+        pvdObsidianMat.opacity = 1.0;
+        pvdObsidianMat.depthWrite = true;
+        topGrilleMat.opacity = 1.0;
+        bottomGrilleMat.opacity = 1.0;
+        darkAnodizedMat.opacity = 1.0;
+        frontGlassMat.opacity = 1.0;
+        frontGlassMat.emissiveIntensity = 0.92;
+        xrayEdgesMat.opacity = 0.0;
+        internalXrayLight.intensity = 0.0;
+        internalBottomLight.intensity = 0.0;
+      }
+
+      // Compute Multi-Band Beat Excursion (Bass for Top Woofer, Mids for Stereo, Highs for Bottom Treble)
+      let bassExcursion = 0;
+      let midLeftExcursion = 0;
+      let midRightExcursion = 0;
+      let trebleExcursion = 0;
+
+      if (state.isPlaying) {
+        state.wavePhase += delta * 5.2;
+        const track = tracks[state.trackIndex];
+        const activeEl = getActiveHtmlAudio();
+
+        if (state.usingRealAudio && activeEl && !activeEl.paused && isFinite(activeEl.currentTime)) {
+          track.elapsed = Math.floor(activeEl.currentTime);
+        } else {
+          elapsedAccumulator += delta;
+          if (elapsedAccumulator >= 1.0) {
+            elapsedAccumulator -= 1.0;
+            track.elapsed += 1;
+            if (track.elapsed >= track.duration) {
+              if (state.repeat) track.elapsed = 0;
+              else handleScreenAction('next');
+            }
+          }
+        }
+
+        if (analyser && state.soundEnabled && !track.useNativeAudio) {
+          analyser.getByteFrequencyData(freqData);
+          let low = 0, mid = 0, high = 0;
+          for (let i = 0; i < 8; i++) low += freqData[i];
+          for (let i = 8; i < 28; i++) mid += freqData[i];
+          for (let i = 28; i < 56; i++) high += freqData[i];
+          bassExcursion = (low / (8 * 255)) * 0.055;
+          midLeftExcursion = (mid / (20 * 255)) * 0.024;
+          midRightExcursion = (mid / (20 * 255)) * 0.022;
+          trebleExcursion = (high / (28 * 255)) * 0.010;
+        } else {
+          const beatPulse = Math.pow(Math.max(0, Math.sin(state.wavePhase * 1.15)), 4);
+          const subRumble = Math.sin(state.wavePhase * 2.3) * 0.25 + 0.25;
+          bassExcursion = (beatPulse * 0.048 + subRumble * 0.012);
+          midLeftExcursion = Math.sin(state.wavePhase * 3.1) * 0.016 + beatPulse * 0.008;
+          midRightExcursion = Math.sin(state.wavePhase * 3.1 + 0.9) * 0.016 + beatPulse * 0.008;
+          trebleExcursion = Math.sin(state.wavePhase * 11.5) * 0.0065;
+        }
+
+        renderAmoledScreen();
+      }
+
+      // Apply realistic piston excursion to internal drivers
+      topWoofer.movingPart.position.y += (bassExcursion - topWoofer.movingPart.position.y) * 0.35;
+      topStereoLeft.movingPart.position.y += (midLeftExcursion - topStereoLeft.movingPart.position.y) * 0.38;
+      topStereoRight.movingPart.position.y += (midRightExcursion - topStereoRight.movingPart.position.y) * 0.38;
+      bottomTrebleDriver.movingPart.position.y += (trebleExcursion - bottomTrebleDriver.movingPart.position.y) * 0.45;
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    function startApp() {
+      preloadOnlineArtworks();
+      applyAccentTheme(tracks[state.trackIndex]);
+      handleViewportResize();
+      snapToView('hero', true);
+      animate();
+    }
+
+    if (document.readyState === 'complete') {
+      startApp();
+    } else {
+      window.addEventListener('load', startApp);
+    }
+  </script>
+</body>
+</html>
